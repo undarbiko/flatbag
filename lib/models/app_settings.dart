@@ -2,11 +2,99 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 
+/// Visual shape options for the custom scrollbar drag handle.
+enum ScrollbarHandleStyle { pill, rounded, square, beveled, classicGrip }
+
+/// Behavior options when clicking the empty track above or below the scrollbar handle.
+enum ScrollbarTrackClickBehavior { page, jump }
+
+/// Immutable runtime configuration for [AppScrollbar].
+class AppScrollbarConfig {
+  static const double minWidth = 8.0;
+  static const double maxWidth = 24.0;
+  static const double defaultWidth = 16.0;
+
+  final bool showArrows;
+  final double width;
+  final ScrollbarHandleStyle handleStyle;
+  final ScrollbarTrackClickBehavior trackClickBehavior;
+
+  const AppScrollbarConfig({
+    this.showArrows = true,
+    this.width = defaultWidth,
+    this.handleStyle = ScrollbarHandleStyle.pill,
+    this.trackClickBehavior = ScrollbarTrackClickBehavior.page,
+  });
+
+  factory AppScrollbarConfig.fromSettings(AppSettings settings) {
+    return AppScrollbarConfig(
+      showArrows: settings.scrollbarShowArrows,
+      width: settings.scrollbarWidth.clamp(minWidth, maxWidth).toDouble(),
+      handleStyle: parseHandleStyle(settings.scrollbarHandleStyle),
+      trackClickBehavior: parseTrackClickBehavior(settings.scrollbarTrackClickBehavior),
+    );
+  }
+
+  static ScrollbarHandleStyle parseHandleStyle(String value) {
+    switch (value) {
+      case 'rounded':
+        return ScrollbarHandleStyle.rounded;
+      case 'square':
+        return ScrollbarHandleStyle.square;
+      case 'beveled':
+        return ScrollbarHandleStyle.beveled;
+      case 'classicGrip':
+        return ScrollbarHandleStyle.classicGrip;
+      case 'pill':
+      default:
+        return ScrollbarHandleStyle.pill;
+    }
+  }
+
+  static ScrollbarTrackClickBehavior parseTrackClickBehavior(String value) {
+    switch (value) {
+      case 'jump':
+        return ScrollbarTrackClickBehavior.jump;
+      case 'page':
+      default:
+        return ScrollbarTrackClickBehavior.page;
+    }
+  }
+
+  AppScrollbarConfig copyWith({
+    bool? showArrows,
+    double? width,
+    ScrollbarHandleStyle? handleStyle,
+    ScrollbarTrackClickBehavior? trackClickBehavior,
+  }) {
+    return AppScrollbarConfig(
+      showArrows: showArrows ?? this.showArrows,
+      width: (width ?? this.width).clamp(minWidth, maxWidth).toDouble(),
+      handleStyle: handleStyle ?? this.handleStyle,
+      trackClickBehavior: trackClickBehavior ?? this.trackClickBehavior,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is AppScrollbarConfig &&
+        other.showArrows == showArrows &&
+        other.width == width &&
+        other.handleStyle == handleStyle &&
+        other.trackClickBehavior == trackClickBehavior;
+  }
+
+  @override
+  int get hashCode => Object.hash(showArrows, width, handleStyle, trackClickBehavior);
+}
+
 /// Defines global theme state variables and utility methods.
 class AppTheme {
   static final ValueNotifier<ThemeMode> themeMode = ValueNotifier(ThemeMode.system);
   static final ValueNotifier<Color> seedColor = ValueNotifier(const Color(0xFF9BA2FF));
   static final ValueNotifier<double> textScale = ValueNotifier(1.0);
+  static final ValueNotifier<AppScrollbarConfig> scrollbarConfig = ValueNotifier(const AppScrollbarConfig());
 
   static ThemeMode parseThemeMode(String mode) {
     if (mode == 'light') return ThemeMode.light;
@@ -24,6 +112,10 @@ class AppSettings {
   String themeMode;
   int accentColor;
   double textScale;
+  bool scrollbarShowArrows;
+  double scrollbarWidth;
+  String scrollbarHandleStyle;
+  String scrollbarTrackClickBehavior;
   int defaultInstalledAppsView;
   int defaultRemoteAppsView;
   int lastInstalledAppsView;
@@ -52,6 +144,10 @@ class AppSettings {
     this.themeMode = 'system',
     this.accentColor = 0xFF9BA2FF,
     this.textScale = 1.0,
+    this.scrollbarShowArrows = true,
+    this.scrollbarWidth = AppScrollbarConfig.defaultWidth,
+    this.scrollbarHandleStyle = 'pill',
+    this.scrollbarTrackClickBehavior = 'page',
     this.defaultInstalledAppsView = 1,
     this.defaultRemoteAppsView = 1,
     this.lastInstalledAppsView = 1,
@@ -81,6 +177,10 @@ class AppSettings {
     'themeMode': themeMode,
     'accentColor': accentColor,
     'textScale': textScale,
+    'scrollbarShowArrows': scrollbarShowArrows,
+    'scrollbarWidth': scrollbarWidth,
+    'scrollbarHandleStyle': scrollbarHandleStyle,
+    'scrollbarTrackClickBehavior': scrollbarTrackClickBehavior,
     'defaultInstalledAppsView': defaultInstalledAppsView,
     'defaultRemoteAppsView': defaultRemoteAppsView,
     'lastInstalledAppsView': lastInstalledAppsView,
@@ -111,6 +211,13 @@ class AppSettings {
       themeMode: json['themeMode'] ?? 'system',
       accentColor: json['accentColor'] ?? 0xFF9BA2FF,
       textScale: (json['textScale'] ?? 1.0).toDouble(),
+      scrollbarShowArrows: json['scrollbarShowArrows'] ?? true,
+      scrollbarWidth: ((json['scrollbarWidth'] ?? AppScrollbarConfig.defaultWidth) as num)
+          .toDouble()
+          .clamp(AppScrollbarConfig.minWidth, AppScrollbarConfig.maxWidth)
+          .toDouble(),
+      scrollbarHandleStyle: AppScrollbarConfig.parseHandleStyle(json['scrollbarHandleStyle']?.toString() ?? 'pill').name,
+      scrollbarTrackClickBehavior: AppScrollbarConfig.parseTrackClickBehavior(json['scrollbarTrackClickBehavior']?.toString() ?? 'page').name,
       defaultInstalledAppsView: json['defaultInstalledAppsView'] ?? 1,
       defaultRemoteAppsView: json['defaultRemoteAppsView'] ?? 1,
       lastInstalledAppsView: json['lastInstalledAppsView'] ?? 1,

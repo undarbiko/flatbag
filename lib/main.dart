@@ -11,6 +11,7 @@ void main() async {
   AppTheme.themeMode.value = AppTheme.parseThemeMode(settings.themeMode);
   AppTheme.seedColor.value = Color(settings.accentColor);
   AppTheme.textScale.value = settings.textScale;
+  AppTheme.scrollbarConfig.value = AppScrollbarConfig.fromSettings(settings);
   Size initialSize = const Size(1000, 700);
   if (settings.persistWindowSize && settings.windowWidth != null && settings.windowHeight != null) {
     initialSize = Size(settings.windowWidth!, settings.windowHeight!);

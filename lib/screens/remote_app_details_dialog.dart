@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../components/app_scrollbar.dart';
 import '../models/flatpak_remote_app.dart';
 import 'screenshot_viewer_dialog.dart';
 import 'custom_action_button.dart';
@@ -163,9 +164,8 @@ class _RemoteAppDetailsDialogState extends State<RemoteAppDetailsDialog> {
       return parsed.trim();
     }
 
-    return Scrollbar(
+    return AppScrollbar(
       controller: _detailsController,
-      thumbVisibility: true,
       child: SingleChildScrollView(
         controller: _detailsController,
         padding: const EdgeInsets.all(16),
@@ -390,9 +390,8 @@ class _RemoteAppDetailsDialogState extends State<RemoteAppDetailsDialog> {
       return const Center(child: Text('No screenshots available.'));
     }
 
-    return Scrollbar(
+    return AppScrollbar(
       controller: _screenshotsController,
-      thumbVisibility: true,
       child: GridView.builder(
         controller: _screenshotsController,
         padding: const EdgeInsets.all(16),
@@ -471,9 +470,8 @@ class _RemoteAppDetailsDialogState extends State<RemoteAppDetailsDialog> {
           return const Center(child: Text('No online links found.'));
         }
 
-        return Scrollbar(
+        return AppScrollbar(
           controller: _onlineDataController,
-          thumbVisibility: true,
           child: ListView(
             controller: _onlineDataController,
             padding: const EdgeInsets.all(16),

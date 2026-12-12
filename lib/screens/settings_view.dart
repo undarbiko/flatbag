@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../models/app_settings.dart';
 import '../state/home_state.dart';
 
 /// The main view for configuring application preferences, layout defaults, and appearance.
@@ -10,13 +11,10 @@ class SettingsView extends StatelessWidget {
   Widget build(BuildContext context) {
     final sectionDivider = Divider(height: 32, thickness: 1.0, color: Theme.of(context).dividerColor);
 
-    return Scrollbar(
+    return SingleChildScrollView(
       controller: state.scrollController,
-      thumbVisibility: true,
-      child: SingleChildScrollView(
-        controller: state.scrollController,
-        padding: const EdgeInsets.all(32.0),
-        child: Column(
+      padding: const EdgeInsets.all(32.0),
+      child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text('Application Settings', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
@@ -132,6 +130,53 @@ class SettingsView extends StatelessWidget {
             ),
             sectionDivider,
 
+            // --- Scrollbar Settings ---
+            _SettingsSection(
+              title: 'Scrollbar',
+              children: [
+                _SettingsCheckboxRow(
+                  title: 'Show Scrollbar Arrows',
+                  subtitle: 'Display up and down arrow buttons at the top and bottom of scrollbars.',
+                  value: state.draftSettings.scrollbarShowArrows,
+                  onChanged: (value) => state.updateDraftSettings(scrollbarShowArrows: value),
+                ),
+                _SettingsSliderRow(
+                  title: 'Scrollbar Width',
+                  subtitle: 'Adjust the width of vertical scrollbars across the application.',
+                  value: state.draftSettings.scrollbarWidth,
+                  min: AppScrollbarConfig.minWidth,
+                  max: AppScrollbarConfig.maxWidth,
+                  divisions: (AppScrollbarConfig.maxWidth - AppScrollbarConfig.minWidth).round(),
+                  valueLabel: '${state.draftSettings.scrollbarWidth.round()} px',
+                  onChanged: (value) => state.updateDraftSettings(scrollbarWidth: value.roundToDouble()),
+                ),
+                _SettingsDropdownRow<String>(
+                  title: 'Drag Handle Style',
+                  subtitle: 'Choose the shape and visual style of the scrollbar drag handle.',
+                  value: state.draftSettings.scrollbarHandleStyle,
+                  items: const [
+                    DropdownMenuItem(value: 'pill', child: Text('Pill', style: TextStyle(fontSize: 14))),
+                    DropdownMenuItem(value: 'rounded', child: Text('Rounded', style: TextStyle(fontSize: 14))),
+                    DropdownMenuItem(value: 'square', child: Text('Square', style: TextStyle(fontSize: 14))),
+                    DropdownMenuItem(value: 'beveled', child: Text('Beveled', style: TextStyle(fontSize: 14))),
+                    DropdownMenuItem(value: 'classicGrip', child: Text('Classic Grip', style: TextStyle(fontSize: 14))),
+                  ],
+                  onChanged: (value) => state.updateDraftSettings(scrollbarHandleStyle: value),
+                ),
+                _SettingsDropdownRow<String>(
+                  title: 'Track Click Behavior',
+                  subtitle: 'Choose what happens when clicking the empty track above or below the handle.',
+                  value: state.draftSettings.scrollbarTrackClickBehavior,
+                  items: const [
+                    DropdownMenuItem(value: 'page', child: Text('Page Up / Down', style: TextStyle(fontSize: 14))),
+                    DropdownMenuItem(value: 'jump', child: Text('Jump to Position', style: TextStyle(fontSize: 14))),
+                  ],
+                  onChanged: (value) => state.updateDraftSettings(scrollbarTrackClickBehavior: value),
+                ),
+              ],
+            ),
+            sectionDivider,
+
             // --- Icon View Settings ---
             _SettingsSection(
               title: 'Icon View',
@@ -232,8 +277,7 @@ class SettingsView extends StatelessWidget {
                 ),
               ],
             ),
-          ],
-        ),
+        ],
       ),
     );
   }
@@ -381,6 +425,69 @@ class _SettingsDropdownRow<T> extends StatelessWidget {
             onChanged: onChanged,
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _SettingsSliderRow extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  final double value;
+  final double min;
+  final double max;
+  final int divisions;
+  final String valueLabel;
+  final ValueChanged<double> onChanged;
+
+  const _SettingsSliderRow({
+    required this.title,
+    required this.subtitle,
+    required this.value,
+    required this.min,
+    required this.max,
+    required this.divisions,
+    required this.valueLabel,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return _SettingsControlRow(
+      title: title,
+      subtitle: subtitle,
+      control: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(
+            width: 170,
+            child: SliderTheme(
+              data: SliderTheme.of(context).copyWith(
+                trackHeight: 4.0,
+                thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7.0),
+                overlayShape: const RoundSliderOverlayShape(overlayRadius: 14.0),
+              ),
+              child: Slider(
+                value: value.clamp(min, max),
+                min: min,
+                max: max,
+                divisions: divisions,
+                label: valueLabel,
+                onChanged: onChanged,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          SizedBox(
+            width: 44,
+            child: Text(
+              valueLabel,
+              textAlign: TextAlign.end,
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: theme.colorScheme.onSurface),
+            ),
+          ),
+        ],
       ),
     );
   }

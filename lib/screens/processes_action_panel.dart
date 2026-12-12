@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../components/app_scrollbar.dart';
 import '../models/background_task.dart';
 import '../state/home_state.dart';
 import '../main.dart'; // Import to access SemanticColors
@@ -94,27 +95,48 @@ class ProcessesActionPanel extends StatelessWidget {
   void _showLogDialog(BuildContext context, BackgroundTask task) {
     showDialog(
       context: context,
-      builder: (context) {
-        final ScrollController controller = ScrollController();
-        return AlertDialog(
-          title: Text('Log for ${task.name}'),
-          content: SizedBox(
-            width: double.maxFinite,
-            height: 400,
-            child: task.log.isNotEmpty
-                ? Scrollbar(
-                    thumbVisibility: true,
-                    controller: controller,
-                    child: SingleChildScrollView(
-                      controller: controller,
-                      child: SelectableText(task.log.join('\n'), style: const TextStyle(fontFamily: 'monospace', fontSize: 11)),
-                    ),
-                  )
-                : const Center(child: Text('No log entries.')),
-          ),
-          actions: [TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Close'))],
-        );
-      },
+      builder: (context) => _TaskLogDialog(task: task),
+    );
+  }
+}
+
+/// Dialog displaying the raw log output of a background task with proper controller lifecycle.
+class _TaskLogDialog extends StatefulWidget {
+  final BackgroundTask task;
+
+  const _TaskLogDialog({required this.task});
+
+  @override
+  State<_TaskLogDialog> createState() => _TaskLogDialogState();
+}
+
+class _TaskLogDialogState extends State<_TaskLogDialog> {
+  final ScrollController _controller = ScrollController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text('Log for ${widget.task.name}'),
+      content: SizedBox(
+        width: double.maxFinite,
+        height: 400,
+        child: widget.task.log.isNotEmpty
+            ? AppScrollbar(
+                controller: _controller,
+                child: SingleChildScrollView(
+                  controller: _controller,
+                  child: SelectableText(widget.task.log.join('\n'), style: const TextStyle(fontFamily: 'monospace', fontSize: 11)),
+                ),
+              )
+            : const Center(child: Text('No log entries.')),
+      ),
+      actions: [TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Close'))],
     );
   }
 }

@@ -14,6 +14,7 @@ class ProcessesView extends StatelessWidget {
     final completedTasks = state.completedTasks;
 
     return ListView(
+      controller: state.scrollController,
       padding: const EdgeInsets.all(16),
       children: [
         if (runningTask == null && queuedTasks.isEmpty && completedTasks.isEmpty)

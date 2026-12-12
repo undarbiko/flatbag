@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:window_manager/window_manager.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
+import '../components/app_scrollbar.dart';
 import '../models/flatpak_app.dart';
 import '../models/flatpak_remote_app.dart';
 import '../state/home_state.dart';
@@ -178,7 +179,7 @@ class _MyHomePageState extends State<MyHomePage> {
                               children: [
                                 _buildToolBar(), // Inject the tool bar
                                 Expanded(
-                                  child: Scrollbar(controller: _state.scrollController, thumbVisibility: true, child: _buildCurrentMainView()),
+                                  child: AppScrollbar(controller: _state.scrollController, child: _buildCurrentMainView()),
                                 ),
                               ],
                             ),

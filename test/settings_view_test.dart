@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:flatbag/models/app_settings.dart';
 import 'package:flatbag/screens/settings_view.dart';
 import 'package:flatbag/state/home_state.dart';
 
@@ -29,10 +30,14 @@ void main() {
       final intDropdowns = tester.widgetList<DropdownButton<int>>(find.byType(DropdownButton<int>)).toList();
       final doubleDropdowns = tester.widgetList<DropdownButton<double>>(find.byType(DropdownButton<double>)).toList();
 
-      expect(stringDropdowns.length + intDropdowns.length + doubleDropdowns.length, 5);
+      expect(stringDropdowns.length + intDropdowns.length + doubleDropdowns.length, 7);
       for (final dropdown in [...stringDropdowns, ...intDropdowns, ...doubleDropdowns]) {
         expect(dropdown.isDense, isTrue);
       }
+
+      final slider = tester.widget<Slider>(find.byType(Slider));
+      expect(slider.min, AppScrollbarConfig.minWidth);
+      expect(slider.max, AppScrollbarConfig.maxWidth);
 
       final dividers = tester.widgetList<Divider>(find.byType(Divider)).toList();
       expect(dividers.any((d) => d.thickness == 0.5), isTrue);
