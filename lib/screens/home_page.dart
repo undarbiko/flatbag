@@ -1,3 +1,4 @@
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:window_manager/window_manager.dart';
@@ -80,7 +81,7 @@ class _MyHomePageState extends State<MyHomePage> {
                 padding: const EdgeInsets.only(left: 16.0),
                 child: Row(
                   children: [
-                    SvgPicture.asset('icons/flat_bag.svg', width: 32, height: 32),
+                    const _TitleBarAppIcon(),
                     const SizedBox(width: 10),
                     const Text('FlatBag', style: TextStyle(fontSize: 15)),
                   ],
@@ -388,6 +389,37 @@ class _MyHomePageState extends State<MyHomePage> {
         ),
         actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close'))],
       ),
+    );
+  }
+}
+
+/// Renders the title bar app icon with a soft dark silhouette drop shadow for contrast.
+class _TitleBarAppIcon extends StatelessWidget {
+  const _TitleBarAppIcon();
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final shadowColor = Colors.black.withValues(alpha: isDark ? 0.70 : 0.45);
+
+    return Stack(
+      clipBehavior: Clip.none,
+      alignment: Alignment.center,
+      children: [
+        Transform.translate(
+          offset: const Offset(0, 1.0),
+          child: ImageFiltered(
+            imageFilter: ImageFilter.blur(sigmaX: 2.5, sigmaY: 2.5, tileMode: TileMode.decal),
+            child: SvgPicture.asset(
+              'icons/flat_bag.svg',
+              width: 32,
+              height: 32,
+              colorFilter: ColorFilter.mode(shadowColor, BlendMode.srcIn),
+            ),
+          ),
+        ),
+        SvgPicture.asset('icons/flat_bag.svg', width: 32, height: 32),
+      ],
     );
   }
 }
