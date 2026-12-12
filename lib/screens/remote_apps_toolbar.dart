@@ -81,7 +81,7 @@ class RemoteAppsToolbar extends StatelessWidget {
             flex: 1,
             child: DropdownButtonFormField<String>(
               isExpanded: true,
-              style: smallTextStyle.copyWith(color: Colors.black87),
+              style: smallTextStyle.copyWith(color: Theme.of(context).colorScheme.onSurface),
               decoration: compactDecoration.copyWith(labelText: 'Category'),
               iconSize: 20,
               value: state.availableCategories.contains(state.selectedCategory) ? state.selectedCategory : 'All',
@@ -102,7 +102,7 @@ class RemoteAppsToolbar extends StatelessWidget {
             flex: 1,
             child: DropdownButtonFormField<String>(
               isExpanded: true,
-              style: smallTextStyle.copyWith(color: Colors.black87),
+              style: smallTextStyle.copyWith(color: Theme.of(context).colorScheme.onSurface),
               decoration: compactDecoration.copyWith(labelText: 'Sort By'),
               iconSize: 20,
               value: state.availableSortOptions.contains(state.sortBy) ? state.sortBy : 'Alphabet',
@@ -125,7 +125,7 @@ class RemoteAppsToolbar extends StatelessWidget {
             icon: Icon(state.isAscending ? Icons.arrow_upward : Icons.arrow_downward),
             onPressed: () => state.toggleSortOrder(),
           ),
-          const SizedBox(height: 24, child: VerticalDivider(indent: 2, endIndent: 2, color: Colors.black26)),
+          SizedBox(height: 24, child: VerticalDivider(indent: 2, endIndent: 2, color: Theme.of(context).dividerColor)),
           IconButton(
             iconSize: 20,
             padding: const EdgeInsets.all(4),
