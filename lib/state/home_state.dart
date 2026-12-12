@@ -247,6 +247,7 @@ class HomeState extends ChangeNotifier {
   Future<void> initSettings() async {
     settings = await AppSettings.load();
     draftSettings = AppSettings.fromJson(settings.toJson());
+    AppTheme.scrollbarConfig.value = AppScrollbarConfig.fromSettings(settings);
     installedAppsViewType = settings.defaultInstalledAppsView == -1 ? settings.lastInstalledAppsView : settings.defaultInstalledAppsView;
     remoteAppsViewType = settings.defaultRemoteAppsView == -1 ? settings.lastRemoteAppsView : settings.defaultRemoteAppsView;
     settings.lastInstalledAppsView = installedAppsViewType;
@@ -262,6 +263,10 @@ class HomeState extends ChangeNotifier {
     String? themeMode,
     int? accentColor,
     double? textScale,
+    bool? scrollbarShowArrows,
+    double? scrollbarWidth,
+    String? scrollbarHandleStyle,
+    String? scrollbarTrackClickBehavior,
     int? defaultInstalledAppsView,
     int? defaultRemoteAppsView,
     bool? iconViewShowCategory,
@@ -294,6 +299,26 @@ class HomeState extends ChangeNotifier {
       draftSettings.textScale = textScale;
       AppTheme.textScale.value = textScale;
       windowManager.setMinimumSize(Size(900 + (textScale - 1.0) * 300, 650 + (textScale - 1.0) * 300));
+    }
+    bool scrollbarChanged = false;
+    if (scrollbarShowArrows != null) {
+      draftSettings.scrollbarShowArrows = scrollbarShowArrows;
+      scrollbarChanged = true;
+    }
+    if (scrollbarWidth != null) {
+      draftSettings.scrollbarWidth = scrollbarWidth.clamp(AppScrollbarConfig.minWidth, AppScrollbarConfig.maxWidth).toDouble();
+      scrollbarChanged = true;
+    }
+    if (scrollbarHandleStyle != null) {
+      draftSettings.scrollbarHandleStyle = AppScrollbarConfig.parseHandleStyle(scrollbarHandleStyle).name;
+      scrollbarChanged = true;
+    }
+    if (scrollbarTrackClickBehavior != null) {
+      draftSettings.scrollbarTrackClickBehavior = AppScrollbarConfig.parseTrackClickBehavior(scrollbarTrackClickBehavior).name;
+      scrollbarChanged = true;
+    }
+    if (scrollbarChanged) {
+      AppTheme.scrollbarConfig.value = AppScrollbarConfig.fromSettings(draftSettings);
     }
     if (defaultInstalledAppsView != null) draftSettings.defaultInstalledAppsView = defaultInstalledAppsView;
     if (defaultRemoteAppsView != null) draftSettings.defaultRemoteAppsView = defaultRemoteAppsView;
@@ -328,6 +353,7 @@ class HomeState extends ChangeNotifier {
     AppTheme.themeMode.value = AppTheme.parseThemeMode(settings.themeMode);
     AppTheme.seedColor.value = Color(settings.accentColor);
     AppTheme.textScale.value = settings.textScale;
+    AppTheme.scrollbarConfig.value = AppScrollbarConfig.fromSettings(settings);
     windowManager.setMinimumSize(Size(900 + (settings.textScale - 1.0) * 300, 650 + (settings.textScale - 1.0) * 300));
     notifyListeners();
   }
@@ -341,6 +367,7 @@ class HomeState extends ChangeNotifier {
     AppTheme.themeMode.value = AppTheme.parseThemeMode(draftSettings.themeMode);
     AppTheme.seedColor.value = Color(draftSettings.accentColor);
     AppTheme.textScale.value = draftSettings.textScale;
+    AppTheme.scrollbarConfig.value = AppScrollbarConfig.fromSettings(draftSettings);
     windowManager.setMinimumSize(Size(900 + (draftSettings.textScale - 1.0) * 300, 650 + (draftSettings.textScale - 1.0) * 300));
     notifyListeners();
   }

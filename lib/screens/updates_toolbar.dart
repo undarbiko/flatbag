@@ -19,8 +19,11 @@ class UpdatesToolbar extends StatelessWidget {
       floatingLabelBehavior: FloatingLabelBehavior.always,
     );
 
-    return Padding(
+    return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 6.0),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: Theme.of(context).dividerColor, width: 1.0)),
+      ),
       child: Row(
         children: [
           Expanded(

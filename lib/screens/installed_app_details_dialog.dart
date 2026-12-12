@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../components/app_scrollbar.dart';
 import '../models/flatpak_app.dart';
 import 'app_icon.dart';
 import 'custom_action_button.dart';
@@ -77,9 +78,8 @@ class _InstalledAppDetailsDialogState extends State<InstalledAppDetailsDialog> {
             const Divider(height: 1),
             // --- Technical Details ---
             Expanded(
-              child: Scrollbar(
+              child: AppScrollbar(
                 controller: _detailsController,
-                thumbVisibility: true,
                 child: SingleChildScrollView(
                   controller: _detailsController,
                   padding: const EdgeInsets.all(16.0),
