@@ -30,6 +30,18 @@ To build and run FlatBag, you will need:
 * `flatpak` installed on your Linux system
 * A Linux desktop environment (GNOME, KDE, etc.)
 
+## Installing from a Binary Release
+
+If you downloaded a precompiled release archive (`flatbag-<version>-linux-x86_64.tar.gz`):
+
+```bash
+tar -xzf flatbag-*.tar.gz
+cd flatbag-*/
+sudo ./install.sh
+```
+
+The release archive includes both `install.sh` and `uninstall.sh`. Installing copies `uninstall.sh` into `/opt/flatbag/uninstall.sh` for convenient removal later.
+
 ## Compilation Instructions
 
 1. Clone the repository and navigate into the project directory:
@@ -63,7 +75,7 @@ To build and run FlatBag, you will need:
 
 ## Uninstallation
 
-Running `./uninstall.sh` with no arguments prints usage information. Available modes:
+Running `./uninstall.sh` (or `/opt/flatbag/uninstall.sh` after installation) with no arguments prints usage information. Available modes:
 
 ```bash
 # Remove only the system-wide application files

@@ -371,24 +371,37 @@ class _MyHomePageState extends State<MyHomePage> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Uninstalling ${app.name} in the background.')));
   }
 
+  static const String _appVersion = String.fromEnvironment('APP_VERSION', defaultValue: '1.0.1');
+
   void _showAboutDialog() {
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Row(children: [SvgPicture.asset('icons/flat_bag.svg', width: 40, height: 40), const SizedBox(width: 16), const Text('About FlatBag')]),
-        content: const Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Version 1.0.0', style: TextStyle(fontWeight: FontWeight.bold)),
-            SizedBox(height: 8),
-            Text('A graphical interface for managing Flatpak applications on Linux.'),
-            SizedBox(height: 16),
-            Text('License: MIT\nCopyright (c) 2026 Alexey Nechay', style: TextStyle(fontSize: 12, color: Colors.grey)),
-          ],
-        ),
-        actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close'))],
-      ),
+      builder: (context) {
+        final mutedColor = Theme.of(context).colorScheme.onSurfaceVariant;
+        return AlertDialog(
+          title: Row(children: [SvgPicture.asset('icons/flat_bag.svg', width: 40, height: 40), const SizedBox(width: 16), const Text('About FlatBag')]),
+          content: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Version $_appVersion', style: TextStyle(fontWeight: FontWeight.bold)),
+                const SizedBox(height: 8),
+                const Text('A graphical interface for managing Flatpak applications on Linux.'),
+                const SizedBox(height: 16),
+                Text(
+                  'Disclaimer: The author takes no responsibility for any harm, data loss, or failures. Use at your own risk.',
+                  style: TextStyle(fontSize: 12, color: mutedColor),
+                ),
+                const SizedBox(height: 16),
+                Text('License: MIT\nCopyright (c) 2026 Alexey Nechay', style: TextStyle(fontSize: 12, color: mutedColor)),
+              ],
+            ),
+          ),
+          actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close'))],
+        );
+      },
     );
   }
 }

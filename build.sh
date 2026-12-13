@@ -1,5 +1,5 @@
 #!/bin/bash
-set -e
+set -euo pipefail
 
 CREATE_SOURCE=false
 CREATE_BINARY=false
@@ -22,19 +22,28 @@ while [[ "$#" -gt 0 ]]; do
     shift
 done
 
-echo "==> Building FlatBag for Linux (Release)..."
-flutter build linux --release
-
 # Extract version and build numbers from pubspec.yaml
 VERSION=$(grep '^version:' pubspec.yaml | awk '{print $2}' | cut -d '+' -f 1)
 BUILD=$(grep '^version:' pubspec.yaml | awk '{print $2}' | cut -d '+' -f 2)
+
+echo "==> Building FlatBag ${VERSION}+${BUILD} for Linux (Release)..."
+flutter build linux --release --dart-define="APP_VERSION=${VERSION}"
+
+BUNDLE_DIR="build/linux/x64/release/bundle"
+
+# Bundle install and uninstall scripts directly inside the release output
+echo "==> Copying install and uninstall scripts into $BUNDLE_DIR..."
+cp install.sh uninstall.sh "$BUNDLE_DIR/"
+chmod +x "$BUNDLE_DIR/install.sh" "$BUNDLE_DIR/uninstall.sh"
+
 APP_NAME="flatbag"
 PKG_NAME="${APP_NAME}-${VERSION}-${BUILD}-linux-x86_64"
 
 if [ "$CREATE_BINARY" = true ]; then
     echo "==> Creating binary release package..."
     mkdir -p release
-    cp -r build/linux/x64/release/bundle "release/${PKG_NAME}"
+    rm -rf "release/${PKG_NAME}"
+    cp -r "$BUNDLE_DIR" "release/${PKG_NAME}"
     tar -czvf "release/${PKG_NAME}.tar.gz" -C release "${PKG_NAME}"
     rm -rf "release/${PKG_NAME}"
     echo "==> Binary package created at release/${PKG_NAME}.tar.gz"
