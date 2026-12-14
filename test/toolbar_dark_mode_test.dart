@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:flatbag/main.dart';
 import 'package:flatbag/screens/installed_apps_toolbar.dart';
 import 'package:flatbag/screens/remote_apps_toolbar.dart';
 import 'package:flatbag/screens/updates_toolbar.dart';
@@ -37,4 +38,12 @@ void main() {
       }
     });
   }
+
+  test('App themes align dividerTheme color with dividerColor in all theme modes', () {
+    for (final mode in ThemeMode.values) {
+      final (:light, :dark) = buildAppThemes(seedColor: const Color(0xFF9BA2FF), themeMode: mode);
+      expect(light.dividerTheme.color, light.dividerColor);
+      expect(dark.dividerTheme.color, dark.dividerColor);
+    }
+  });
 }

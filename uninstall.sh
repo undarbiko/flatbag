@@ -150,8 +150,8 @@ case "$MODE" in
             exit 1
         fi
         remove_binary
-        echo "Note: User configuration and cache were preserved."
-        echo "      Run './uninstall.sh --data-only' to remove them."
+        echo "Note: User configuration and cache (~/.config/flatbag and ~/.cache/flatbag) were preserved."
+        echo "      Remove them manually or run 'uninstall.sh --data-only' from the release archive or repository."
         ;;
     data-only)
         remove_user_data

@@ -1,0 +1,48 @@
+# Changelog
+
+All notable changes to FlatBag are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [1.1.1] - 2026-12-14
+
+### Added
+- Customizable desktop vertical scrollbar (`AppScrollbar`) across scrollable views and dialogs, with Settings controls for arrow buttons, adjustable width (`8-24 px`), five drag handle styles, and configurable track click behavior (#11).
+- Zero-delay double-click main action setting to launch installed apps or install remote apps (#9).
+- **Sort by Category** option with category section headers for Installed Apps and Remote Apps views (#7).
+- Subtle theme-aware highlight for already-installed applications in the Remote Apps view (#6).
+- `uninstall.sh` script supporting `--binary-only`, `--data-only`, and `--all` cleanup modes (#4).
+- Build-time `APP_VERSION` injection (#10) and automatic UTC timestamp build number (`APP_BUILD`) in `build.sh`, displayed in the About dialog as `Version <version> (Build <timestamp>)` and used in release archive filenames.
+- Liability disclaimer in the About dialog and `README.md`.
+- Self-detecting `install.sh` and bundled `install.sh`, `uninstall.sh`, `LICENSE`, `CHANGELOG.md`, and `README.md` inside compiled release bundles and binary release archives (installing `uninstall.sh`, `LICENSE`, `CHANGELOG.md`, and `README.md` to `/opt/flatbag/`), with updated binary release installation docs in `README.md`.
+- `CHANGELOG.md` documenting project release history.
+
+### Changed
+- Added a soft dark silhouette drop shadow behind the title bar application icon for improved contrast (#13).
+- Added a 1px bottom border to the Installed Apps, Remote Apps, and Updates search/sort toolbars (#11).
+- Polished Settings view layout with right-aligned checkboxes, zebra-striped section rows, hairline dividers, and slim dropdown outlines (#8).
+- Bumped application version to `1.1.1+1` (superseding `1.1.0+2` from #10).
+- Expanded source archive exclusions in `build.sh` to omit local IDE/metadata/lock files (`.idea`, `.metadata`, `.flutter-plugins*`, `pubspec.lock`, `analysis_options.yaml`, and generated Linux plugin files).
+- Clarified the `--binary-only` follow-up message in `uninstall.sh` so user data paths remain accurate when invoked from `/opt/flatbag/uninstall.sh`.
+
+### Fixed
+- Fixed unreadable dark dropdown text and low-contrast vertical dividers in Dark mode across the Installed Apps, Remote Apps, and Updates toolbars (#12).
+- Aligned the side navigation vertical divider and app-wide `DividerThemeData` color with `Theme.of(context).dividerColor` so vertical and horizontal dividers match consistently across Light, Dark, and System themes.
+- Fixed Remote Apps sorting by Date and reading release date fields directly from the model (#5).
+- Removed duplicate nested scrollbars in Settings and Messages views, attached `ScrollController` to the Processes view, and fixed `ScrollController` disposal in the background task log dialog (#11).
+
+### Removed
+- Removed unused Flutter template `test/widget_test.dart`.
+
+## [1.0.0] - 2026-03-28
+
+### Added
+- Initial Linux Flutter GUI for managing `x86_64` Flatpak applications (#1).
+- Views for Installed Apps, Remote Apps (Flathub API integration), Available Updates, Background Processes queue, System Logs, and Application Settings (#1).
+- List, Grid Cards, and Icons display modes with search, category filtering, sorting, and theme/accent/font-scale customization (#1).
+- Application details dialogs displaying metadata, permissions, release information, and a screenshot viewer (#1).
+- Application icons, Linux `.desktop` launcher entry, and `build.sh` / `install.sh` scripts (#2).
+- Documentation (`README.md`, `ROADMAP.md`, `CODE_STYLEGUIDE.md`, `COMMENTS_STYLEGUIDE.md`) and README screenshots (#1).
+
+### Fixed
+- Fixed installation script path and packaging issues in `install.sh` (#3).

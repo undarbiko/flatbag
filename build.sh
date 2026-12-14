@@ -1,5 +1,5 @@
 #!/bin/bash
-set -e
+set -euo pipefail
 
 CREATE_SOURCE=false
 CREATE_BINARY=false
@@ -22,12 +22,22 @@ while [[ "$#" -gt 0 ]]; do
     shift
 done
 
-# Extract version and build numbers from pubspec.yaml
+# Extract version from pubspec.yaml and generate UTC timestamp build number (overridable via APP_BUILD)
 VERSION=$(grep '^version:' pubspec.yaml | awk '{print $2}' | cut -d '+' -f 1)
-BUILD=$(grep '^version:' pubspec.yaml | awk '{print $2}' | cut -d '+' -f 2)
+BUILD="${APP_BUILD:-$(date -u +%Y%m%d%H%M)}"
 
-echo "==> Building FlatBag ${VERSION}+${BUILD} for Linux (Release)..."
-flutter build linux --release --dart-define="APP_VERSION=${VERSION}"
+echo "==> Building FlatBag ${VERSION} (Build ${BUILD}) for Linux (Release)..."
+flutter build linux --release \
+    --build-number="${BUILD}" \
+    --dart-define="APP_VERSION=${VERSION}" \
+    --dart-define="APP_BUILD=${BUILD}"
+
+BUNDLE_DIR="build/linux/x64/release/bundle"
+
+# Bundle install/uninstall scripts and release docs directly inside the release output
+echo "==> Copying scripts, LICENSE, CHANGELOG.md, and README.md into $BUNDLE_DIR..."
+cp install.sh uninstall.sh LICENSE CHANGELOG.md README.md "$BUNDLE_DIR/"
+chmod +x "$BUNDLE_DIR/install.sh" "$BUNDLE_DIR/uninstall.sh"
 
 APP_NAME="flatbag"
 PKG_NAME="${APP_NAME}-${VERSION}-${BUILD}-linux-x86_64"
@@ -35,7 +45,8 @@ PKG_NAME="${APP_NAME}-${VERSION}-${BUILD}-linux-x86_64"
 if [ "$CREATE_BINARY" = true ]; then
     echo "==> Creating binary release package..."
     mkdir -p release
-    cp -r build/linux/x64/release/bundle "release/${PKG_NAME}"
+    rm -rf "release/${PKG_NAME}"
+    cp -r "$BUNDLE_DIR" "release/${PKG_NAME}"
     tar -czvf "release/${PKG_NAME}.tar.gz" -C release "${PKG_NAME}"
     rm -rf "release/${PKG_NAME}"
     echo "==> Binary package created at release/${PKG_NAME}.tar.gz"
@@ -45,7 +56,23 @@ if [ "$CREATE_SOURCE" = true ]; then
     echo "==> Creating source code package..."
     mkdir -p release
     SRC_PKG_NAME="${APP_NAME}-${VERSION}-${BUILD}-source"
-    tar -czvf "release/${SRC_PKG_NAME}.tar.gz" --transform "s,^\.,${SRC_PKG_NAME}," --exclude=.git --exclude=.dart_tool --exclude=build --exclude=release --exclude=linux/flutter/ephemeral .
+    tar -czvf "release/${SRC_PKG_NAME}.tar.gz" \
+        --transform "s,^\.,${SRC_PKG_NAME}," \
+        --exclude=.git \
+        --exclude=.dart_tool \
+        --exclude=.idea \
+        --exclude=.metadata \
+        --exclude=.flutter-plugins \
+        --exclude=.flutter-plugins-dependencies \
+        --exclude=build \
+        --exclude=release \
+        --exclude=pubspec.lock \
+        --exclude=analysis_options.yaml \
+        --exclude=linux/flutter/ephemeral \
+        --exclude=linux/flutter/generated_plugin_registrant.cc \
+        --exclude=linux/flutter/generated_plugin_registrant.h \
+        --exclude=linux/flutter/generated_plugins.cmake \
+        .
     echo "==> Source package created at release/${SRC_PKG_NAME}.tar.gz"
 fi
 
