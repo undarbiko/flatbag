@@ -7,6 +7,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import '../components/app_scrollbar.dart';
 import '../models/flatpak_app.dart';
 import '../models/flatpak_remote_app.dart';
+import '../services/flathub_service.dart';
 import '../state/home_state.dart';
 import 'installed_actions_panel.dart';
 import '../screens/installed_apps_view.dart';
@@ -379,6 +380,7 @@ class _MyHomePageState extends State<MyHomePage> {
       context: context,
       builder: (context) {
         final mutedColor = Theme.of(context).colorScheme.onSurfaceVariant;
+        final arch = FlathubService.detectFlatpakArch();
         return AlertDialog(
           title: Row(children: [SvgPicture.asset('icons/flat_bag.svg', width: 40, height: 40), const SizedBox(width: 16), const Text('About FlatBag')]),
           content: ConstrainedBox(
@@ -387,7 +389,7 @@ class _MyHomePageState extends State<MyHomePage> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Version $_appVersion (Build $_appBuild)', style: TextStyle(fontWeight: FontWeight.bold)),
+                Text('Version $_appVersion (Build $_appBuild, $arch)', style: const TextStyle(fontWeight: FontWeight.bold)),
                 const SizedBox(height: 8),
                 const Text('A graphical interface for managing Flatpak applications on Linux.'),
                 const SizedBox(height: 16),

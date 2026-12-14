@@ -2,7 +2,7 @@
 
 A fast, elegant graphical interface for managing Flatpak applications on Linux, built with Flutter.
 
-Currently, the project is built to work with x86_64 applications only.
+FlatBag supports `x86_64` and `aarch64` Linux systems, automatically detecting the host architecture when fetching Flathub AppStream data.
 
 Flatpak is not part of this project.
 
@@ -32,7 +32,7 @@ To build and run FlatBag, you will need:
 
 ## Installing from a Binary Release
 
-If you downloaded a precompiled release archive (`flatbag-<version>-<build>-linux-x86_64.tar.gz`):
+If you downloaded a precompiled release archive (`flatbag-<version>-<build>-linux-<arch>.tar.gz`):
 
 ```bash
 tar -xzf flatbag-*.tar.gz
@@ -71,7 +71,7 @@ The release archive includes both `install.sh` and `uninstall.sh`. Installing co
        ```bash
        sudo ./install.sh
        ```
-       *If you prefer to run it without installation, the compiled executable and required bundle files are located at `build/linux/x64/release/bundle/`.*
+       *If you prefer to run it without installation, the compiled executable and required bundle files are located at `build/linux/<arch>/release/bundle/` (`x64` or `arm64`).*
 
 ## Uninstallation
 

@@ -22,17 +22,34 @@ while [[ "$#" -gt 0 ]]; do
     shift
 done
 
+# Detect host Linux architecture for Flutter bundle path and release naming
+HOST_ARCH="$(uname -m)"
+case "$HOST_ARCH" in
+    x86_64)
+        FLUTTER_ARCH="x64"
+        PKG_ARCH="x86_64"
+        ;;
+    aarch64|arm64)
+        FLUTTER_ARCH="arm64"
+        PKG_ARCH="aarch64"
+        ;;
+    *)
+        echo "Error: Unsupported Linux architecture '$HOST_ARCH'. Supported architectures: x86_64, aarch64." >&2
+        exit 1
+        ;;
+esac
+
 # Extract version from pubspec.yaml and generate UTC timestamp build number (overridable via APP_BUILD)
 VERSION=$(grep '^version:' pubspec.yaml | awk '{print $2}' | cut -d '+' -f 1)
 BUILD="${APP_BUILD:-$(date -u +%Y%m%d%H%M)}"
 
-echo "==> Building FlatBag ${VERSION} (Build ${BUILD}) for Linux (Release)..."
+echo "==> Building FlatBag ${VERSION} (Build ${BUILD}) for Linux ${PKG_ARCH} (Release)..."
 flutter build linux --release \
     --build-number="${BUILD}" \
     --dart-define="APP_VERSION=${VERSION}" \
     --dart-define="APP_BUILD=${BUILD}"
 
-BUNDLE_DIR="build/linux/x64/release/bundle"
+BUNDLE_DIR="build/linux/${FLUTTER_ARCH}/release/bundle"
 
 # Bundle install/uninstall scripts and release docs directly inside the release output
 echo "==> Copying scripts, LICENSE, CHANGELOG.md, and README.md into $BUNDLE_DIR..."
@@ -40,7 +57,7 @@ cp install.sh uninstall.sh LICENSE CHANGELOG.md README.md "$BUNDLE_DIR/"
 chmod +x "$BUNDLE_DIR/install.sh" "$BUNDLE_DIR/uninstall.sh"
 
 APP_NAME="flatbag"
-PKG_NAME="${APP_NAME}-${VERSION}-${BUILD}-linux-x86_64"
+PKG_NAME="${APP_NAME}-${VERSION}-${BUILD}-linux-${PKG_ARCH}"
 
 if [ "$CREATE_BINARY" = true ]; then
     echo "==> Creating binary release package..."

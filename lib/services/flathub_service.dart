@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:ffi' show Abi;
 import 'dart:io';
 import 'dart:isolate';
 import 'package:http/http.dart' as http;
@@ -8,6 +9,41 @@ import '../utils/app_logger.dart';
 
 class FlathubService {
   static const String _baseUrl = 'https://flathub.org/api/v2';
+
+  /// Maps a Dart [Abi] to the corresponding Flathub/Flatpak architecture identifier.
+  /// Defaults to `'x86_64'` if an unsupported ABI is encountered.
+  static String detectFlatpakArch([Abi? abi]) {
+    final targetAbi = abi ?? Abi.current();
+    switch (targetAbi) {
+      case Abi.linuxArm64:
+        return 'aarch64';
+      case Abi.linuxX64:
+      default:
+        return 'x86_64';
+    }
+  }
+
+  /// Returns the Flathub AppStream XML archive URL for the given Flatpak [arch].
+  static Uri appStreamUrlForArch(String arch) =>
+      Uri.parse('https://dl.flathub.org/repo/appstream/$arch/appstream.xml.gz');
+
+  /// Returns the Flathub AppStream icons base URL for the given Flatpak [arch].
+  static String iconRepoBaseUrlForArch(String arch) =>
+      'https://dl.flathub.org/repo/appstream/$arch/icons/';
+
+  /// Checks whether cached AppStream metadata matches both [arch] and [remoteLastModified].
+  /// Legacy metadata files without an `'arch'` key are treated as `'x86_64'`.
+  static bool isAppStreamCacheFresh({
+    required Map<String, dynamic> localMetaData,
+    required String arch,
+    required String? remoteLastModified,
+  }) {
+    if (remoteLastModified == null) return false;
+    final localArch = localMetaData['arch'];
+    final bool archMatches = localArch == null ? arch == 'x86_64' : localArch == arch;
+    final localLastModified = localMetaData['lastModified'];
+    return archMatches && localLastModified == remoteLastModified.trim();
+  }
 
   /// Timestamp of the last successful fetch of the apps list.
   static DateTime? lastFetchTimestamp;
@@ -155,9 +191,25 @@ class FlathubService {
         if (data.isNotEmpty && data.first is Map) {
           _inMemoryCache = data;
 
-          // Check for staleness AFTER loading, so UI is not blocked
+          // Check for arch mismatch or staleness AFTER loading, so UI is not blocked
+          bool archMismatch = false;
+          final metaFile = File('$cachePath.meta');
+          if (await metaFile.exists()) {
+            try {
+              final metaDecoded = json.decode(await metaFile.readAsString());
+              if (metaDecoded is Map<String, dynamic>) {
+                final cachedArch = metaDecoded['arch'];
+                final currentArch = detectFlatpakArch();
+                archMismatch = cachedArch == null ? currentArch != 'x86_64' : cachedArch != currentArch;
+              }
+            } catch (_) {}
+          }
+
           final lastModified = await cacheFile.lastModified();
-          if (DateTime.now().difference(lastModified).inHours >= 24) {
+          if (archMismatch) {
+            AppLogger().addMessage('Cache architecture mismatch detected. Triggering background refresh.');
+            fetchAndSaveRemoteAppsInBackground(forceRefresh: true); // No await, run silently
+          } else if (DateTime.now().difference(lastModified).inHours >= 24) {
             AppLogger().addMessage('Cache is stale. Triggering background refresh.');
             fetchAndSaveRemoteAppsInBackground(); // No await, run silently
           }
@@ -271,8 +323,9 @@ class FlathubService {
     bool forceRefresh = args.length > 2 ? args[2] : false;
 
     // The URL for the repository's compressed AppStream file, used by software centers
-    final url = Uri.parse('https://dl.flathub.org/repo/appstream/x86_64/appstream.xml.gz');
-    const iconRepoBaseUrl = 'https://dl.flathub.org/repo/appstream/x86_64/icons/';
+    final arch = detectFlatpakArch();
+    final url = appStreamUrlForArch(arch);
+    final iconRepoBaseUrl = iconRepoBaseUrlForArch(arch);
     final eolRebaseUrl = Uri.parse('https://flathub.org/api/v2/eol/rebase');
     final eolMessageUrl = Uri.parse('https://flathub.org/api/v2/eol/message');
 
@@ -299,12 +352,11 @@ class FlathubService {
       final headResponse = await http.head(url);
       if (headResponse.statusCode == 200) {
         remoteLastModified = headResponse.headers['last-modified'];
-        if (!forceRefresh && remoteLastModified != null && File(filePath).existsSync()) {
-          final localLastModified = localMetaData['lastModified'];
-          if (localLastModified == remoteLastModified.trim()) {
-            sendPort.send('Local cache is up to date ($remoteLastModified). Skipping download.');
-            shouldFetchAppStream = false;
-          }
+        if (!forceRefresh &&
+            File(filePath).existsSync() &&
+            isAppStreamCacheFresh(localMetaData: localMetaData, arch: arch, remoteLastModified: remoteLastModified)) {
+          sendPort.send('Local cache is up to date ($remoteLastModified, $arch). Skipping download.');
+          shouldFetchAppStream = false;
         }
       }
     } catch (_) {}
@@ -445,7 +497,7 @@ class FlathubService {
               sendPort.send('App count changed.');
             }
 
-            final newMeta = {'lastModified': lastModified, 'appCount': appsData.length};
+            final newMeta = {'lastModified': lastModified, 'appCount': appsData.length, 'arch': arch};
             await metaFile.writeAsString(json.encode(newMeta));
           }
         } else {
