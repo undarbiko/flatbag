@@ -4,6 +4,17 @@ All notable changes to FlatBag are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- Automatic multi-architecture support (`x86_64` and `aarch64`) in `FlathubService`, fetching Flathub AppStream XML and icons for the detected host architecture and recording `'arch'` in `flathub_apps_details.json.meta` for cross-architecture cache invalidation.
+- Detected host architecture displayed read-only in the About dialog (`Version <version> (Build <build>, <arch>)`).
+- Unit tests (`test/flathub_arch_test.dart`) covering ABI-to-Flatpak architecture mapping, Flathub URL generation, and `.meta` architecture cache freshness.
+
+### Changed
+- Updated `build.sh` and `install.sh` to detect the host architecture via `uname -m` (`x86_64` / `aarch64`) for Flutter release bundle paths and binary release archive filenames.
+- Updated `README.md` for `x86_64` and `aarch64` support and added a `Release as Flatpak (Flathub)` prerequisite section to `ROADMAP.md`.
+
 ## [1.1.1] - 2026-12-14
 
 ### Added

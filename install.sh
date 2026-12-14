@@ -13,14 +13,25 @@ BIN_DIR="/usr/local/bin"
 # Auto-detect whether this script is running inside a compiled/extracted bundle or from the repo root.
 if [ -f "$SCRIPT_DIR/flatbag" ] && [ -d "$SCRIPT_DIR/data" ] && [ -d "$SCRIPT_DIR/lib" ]; then
     BUNDLE_DIR="$SCRIPT_DIR"
-elif [ -f "$SCRIPT_DIR/build/linux/x64/release/bundle/flatbag" ] \
-    && [ -d "$SCRIPT_DIR/build/linux/x64/release/bundle/data" ] \
-    && [ -d "$SCRIPT_DIR/build/linux/x64/release/bundle/lib" ]; then
-    BUNDLE_DIR="$SCRIPT_DIR/build/linux/x64/release/bundle"
 else
-    echo "Error: Compiled FlatBag bundle not found next to install.sh or at $SCRIPT_DIR/build/linux/x64/release/bundle." >&2
-    echo "If installing from source, please run './build.sh' first." >&2
-    exit 1
+    HOST_ARCH="$(uname -m)"
+    case "$HOST_ARCH" in
+        x86_64) FLUTTER_ARCH="x64" ;;
+        aarch64|arm64) FLUTTER_ARCH="arm64" ;;
+        *)
+            echo "Error: Unsupported Linux architecture '$HOST_ARCH'. Supported architectures: x86_64, aarch64." >&2
+            exit 1
+            ;;
+    esac
+
+    REPO_BUNDLE="$SCRIPT_DIR/build/linux/${FLUTTER_ARCH}/release/bundle"
+    if [ -f "$REPO_BUNDLE/flatbag" ] && [ -d "$REPO_BUNDLE/data" ] && [ -d "$REPO_BUNDLE/lib" ]; then
+        BUNDLE_DIR="$REPO_BUNDLE"
+    else
+        echo "Error: Compiled FlatBag bundle not found next to install.sh or at $REPO_BUNDLE." >&2
+        echo "If installing from source, please run './build.sh' first." >&2
+        exit 1
+    fi
 fi
 
 # Prevent wiping the source bundle if someone runs install.sh from inside /opt/flatbag.
