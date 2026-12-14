@@ -49,82 +49,14 @@ class MyApp extends StatelessWidget {
             return ValueListenableBuilder<double>(
               valueListenable: AppTheme.textScale,
               builder: (context, textScale, _) {
-                ThemeData defaultLight = ThemeData(
-                  colorScheme: ColorScheme.fromSeed(seedColor: seedColor, brightness: Brightness.light),
-                  dialogTheme: DialogThemeData(
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8.0),
-                      side: BorderSide(color: Colors.black.withValues(alpha: 0.1), width: 1.0),
-                    ),
-                  ),
-                  extensions: const [
-                    SemanticColors(
-                      successButton: Color(0xFF7AE190),
-                      infoButton: Color(0xFF86B0FF),
-                      warningButton: Color(0xFFFF994A),
-                      installedItemTint: Color(0x1F4CAF50),
-                    ),
-                  ],
-                );
-                ThemeData defaultDark = ThemeData(
-                  colorScheme: ColorScheme.fromSeed(seedColor: seedColor, brightness: Brightness.dark),
-                  dialogTheme: DialogThemeData(
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8.0),
-                      side: BorderSide(color: Colors.white.withValues(alpha: 0.15), width: 1.0),
-                    ),
-                  ),
-                  extensions: const [
-                    SemanticColors(
-                      // Using slightly muted/darker pastel colors for dark mode to reduce eye strain
-                      // while maintaining the same hue as the light theme.
-                      successButton: Color(0xFF5BAA6C),
-                      infoButton: Color(0xFF6586C2),
-                      warningButton: Color(0xFFCC7B3A),
-                      installedItemTint: Color(0x245BAA6C),
-                    ),
-                  ],
-                );
-
-                ThemeData activeLight = defaultLight;
-                ThemeData activeDark = defaultDark;
-
-                if (themeMode == ThemeMode.light) {
-                  // Brighten the accent color slightly for the pure Light theme
-                  Color lighterSeed = Color.lerp(seedColor, Colors.white, 0.2) ?? seedColor;
-                  activeLight = defaultLight.copyWith(
-                    colorScheme: ColorScheme.fromSeed(seedColor: lighterSeed, brightness: Brightness.light).copyWith(
-                      surface: Colors.white,
-                      surfaceTint: Colors.transparent, // Removes the Material 3 color wash
-                    ),
-                    scaffoldBackgroundColor: Colors.white,
-                    cardTheme: const CardThemeData(
-                      color: Colors.white,
-                      surfaceTintColor: Colors.transparent,
-                      elevation: 2, // Slight shadow to separate from white background
-                    ),
-                    dialogTheme: DialogThemeData(
-                      backgroundColor: Colors.white,
-                      surfaceTintColor: Colors.transparent,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8.0),
-                        side: BorderSide(color: Colors.black.withValues(alpha: 0.1), width: 1.0),
-                      ),
-                    ),
-                  );
-                } else if (themeMode == ThemeMode.dark) {
-                  activeDark = defaultDark.copyWith(
-                    colorScheme: defaultDark.colorScheme.copyWith(surface: const Color(0xFF1E1E1E)),
-                    scaffoldBackgroundColor: const Color(0xFF121212),
-                  );
-                }
+                final (:light, :dark) = buildAppThemes(seedColor: seedColor, themeMode: themeMode);
 
                 return MaterialApp(
                   title: 'FlatBag',
                   debugShowCheckedModeBanner: false,
                   themeMode: themeMode,
-                  theme: activeLight,
-                  darkTheme: activeDark,
+                  theme: light,
+                  darkTheme: dark,
                   builder: (context, child) {
                     return MediaQuery(
                       data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)),
@@ -140,6 +72,84 @@ class MyApp extends StatelessWidget {
       },
     );
   }
+}
+
+/// Builds the light and dark [ThemeData] for the application with unified divider colors.
+({ThemeData light, ThemeData dark}) buildAppThemes({required Color seedColor, required ThemeMode themeMode}) {
+  ThemeData defaultLight = ThemeData(
+    colorScheme: ColorScheme.fromSeed(seedColor: seedColor, brightness: Brightness.light),
+    dialogTheme: DialogThemeData(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(8.0),
+        side: BorderSide(color: Colors.black.withValues(alpha: 0.1), width: 1.0),
+      ),
+    ),
+    extensions: const [
+      SemanticColors(
+        successButton: Color(0xFF7AE190),
+        infoButton: Color(0xFF86B0FF),
+        warningButton: Color(0xFFFF994A),
+        installedItemTint: Color(0x1F4CAF50),
+      ),
+    ],
+  );
+  defaultLight = defaultLight.copyWith(dividerTheme: DividerThemeData(color: defaultLight.dividerColor));
+
+  ThemeData defaultDark = ThemeData(
+    colorScheme: ColorScheme.fromSeed(seedColor: seedColor, brightness: Brightness.dark),
+    dialogTheme: DialogThemeData(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(8.0),
+        side: BorderSide(color: Colors.white.withValues(alpha: 0.15), width: 1.0),
+      ),
+    ),
+    extensions: const [
+      SemanticColors(
+        // Using slightly muted/darker pastel colors for dark mode to reduce eye strain
+        // while maintaining the same hue as the light theme.
+        successButton: Color(0xFF5BAA6C),
+        infoButton: Color(0xFF6586C2),
+        warningButton: Color(0xFFCC7B3A),
+        installedItemTint: Color(0x245BAA6C),
+      ),
+    ],
+  );
+  defaultDark = defaultDark.copyWith(dividerTheme: DividerThemeData(color: defaultDark.dividerColor));
+
+  ThemeData activeLight = defaultLight;
+  ThemeData activeDark = defaultDark;
+
+  if (themeMode == ThemeMode.light) {
+    // Brighten the accent color slightly for the pure Light theme
+    Color lighterSeed = Color.lerp(seedColor, Colors.white, 0.2) ?? seedColor;
+    activeLight = defaultLight.copyWith(
+      colorScheme: ColorScheme.fromSeed(seedColor: lighterSeed, brightness: Brightness.light).copyWith(
+        surface: Colors.white,
+        surfaceTint: Colors.transparent, // Removes the Material 3 color wash
+      ),
+      scaffoldBackgroundColor: Colors.white,
+      cardTheme: const CardThemeData(
+        color: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        elevation: 2, // Slight shadow to separate from white background
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(8.0),
+          side: BorderSide(color: Colors.black.withValues(alpha: 0.1), width: 1.0),
+        ),
+      ),
+    );
+  } else if (themeMode == ThemeMode.dark) {
+    activeDark = defaultDark.copyWith(
+      colorScheme: defaultDark.colorScheme.copyWith(surface: const Color(0xFF1E1E1E)),
+      scaffoldBackgroundColor: const Color(0xFF121212),
+    );
+  }
+
+  return (light: activeLight, dark: activeDark);
 }
 
 /// Custom semantic colors that are not part of the standard Material ColorScheme.
