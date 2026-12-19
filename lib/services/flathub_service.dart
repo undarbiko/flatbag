@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:isolate';
 import 'package:http/http.dart' as http;
 import 'package:xml/xml.dart';
+import '../models/app_statistics.dart';
 import '../models/flatpak_remote_app.dart';
 import '../utils/app_logger.dart';
 
@@ -11,6 +12,11 @@ class FlathubService {
   static const String _baseUrl = 'https://flathub.org/api/v2';
   static const Duration _requestTimeout = Duration(seconds: 20);
   static const Duration _downloadTimeout = Duration(seconds: 30);
+
+  final http.Client _httpClient;
+  final Map<String, FlathubAppStats> _statsCache = {};
+
+  FlathubService({http.Client? httpClient}) : _httpClient = httpClient ?? http.Client();
 
   /// Populated when the most recent [getRemoteApps] call failed to reach Flathub.
   String? lastRemoteError;
@@ -133,6 +139,37 @@ class FlathubService {
     }
 
     return appData;
+  }
+
+  /// Lazily fetches Flathub download/installation statistics from `/api/v2/stats/{app_id}`.
+  /// Returns null when Flathub reports 404 (no stats available for this app), and throws on
+  /// network or unexpected HTTP errors so the caller can offer a retry UI.
+  Future<FlathubAppStats?> getAppStatistics(String appId, {bool forceRefresh = false}) async {
+    if (appId.endsWith('.desktop')) {
+      appId = appId.substring(0, appId.length - 8);
+    }
+
+    if (!forceRefresh && _statsCache.containsKey(appId)) {
+      return _statsCache[appId];
+    }
+
+    final url = Uri.parse('$_baseUrl/stats/$appId');
+    final response = await _httpClient.get(url).timeout(_requestTimeout);
+    if (response.statusCode == 404) {
+      return null;
+    }
+    if (response.statusCode != 200) {
+      throw Exception('Flathub statistics returned HTTP ${response.statusCode}.');
+    }
+
+    final decoded = json.decode(response.body);
+    if (decoded is! Map<String, dynamic>) {
+      throw Exception('Unexpected Flathub statistics response format.');
+    }
+
+    final stats = FlathubAppStats.fromJson(appId, decoded);
+    _statsCache[appId] = stats;
+    return stats;
   }
 
   /// Retrieves the raw cached data for a specific app ID from memory.

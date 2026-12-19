@@ -4,11 +4,13 @@ import 'dart:io';
 import '../models/background_task.dart';
 import 'package:flutter/material.dart';
 import 'package:window_manager/window_manager.dart';
+import '../models/app_statistics.dart';
 import '../models/flatpak_app.dart';
 import '../models/flatpak_permissions.dart';
 import '../models/flatpak_remote_app.dart';
 import '../utils/app_logger.dart';
 import '../models/app_settings.dart';
+import '../services/app_usage_service.dart';
 import '../services/flathub_service.dart';
 import '../services/flatpak_service.dart';
 
@@ -64,10 +66,15 @@ class HomeState extends ChangeNotifier {
   final FlathubService _flathubService;
   final Map<String, Map<String, dynamic>> _flathubDetailsCache = {};
   final FlatpakService _flatpakService;
+  final AppUsageService _appUsageService;
 
-  HomeState({FlatpakService? flatpakService, FlathubService? flathubService})
-    : _flatpakService = flatpakService ?? FlatpakService(),
-      _flathubService = flathubService ?? FlathubService();
+  HomeState({
+    FlatpakService? flatpakService,
+    FlathubService? flathubService,
+    AppUsageService? appUsageService,
+  }) : _flatpakService = flatpakService ?? FlatpakService(),
+       _flathubService = flathubService ?? FlathubService(),
+       _appUsageService = appUsageService ?? AppUsageService();
 
   // --- Background Task State ---
   List<BackgroundTask> taskQueue = [];
@@ -481,6 +488,41 @@ class HomeState extends ChangeNotifier {
 
   Future<int> executeAppCommand(String appId) {
     return _flatpakService.executeAppCommand(appId);
+  }
+
+  /// Lazily fetches Flathub download statistics for [appId].
+  Future<FlathubAppStats?> fetchRemoteAppStatistics(String appId, {bool forceRefresh = false}) {
+    return _flathubService.getAppStatistics(appId, forceRefresh: forceRefresh);
+  }
+
+  /// Records the start of a FlatBag-initiated app launch.
+  Future<void> recordAppLaunchStart(String appId, DateTime startedAt) {
+    return _appUsageService.recordLaunchStart(appId, startedAt);
+  }
+
+  /// Completes a previously recorded FlatBag-initiated app launch with its exit time.
+  Future<void> completeAppLaunchSession(String appId, DateTime startedAt, DateTime endedAt) {
+    return _appUsageService.completeLaunchSession(appId, startedAt, endedAt);
+  }
+
+  /// Removes a launch record when startup fails immediately.
+  Future<void> removeAppLaunchSession(String appId, DateTime startedAt) {
+    return _appUsageService.removeLaunchSession(appId, startedAt);
+  }
+
+  /// Loads locally recorded FlatBag launch history for [appId].
+  Future<LocalUsageSummary> getLocalAppUsage(String appId) {
+    return _appUsageService.getLocalUsageSummary(appId);
+  }
+
+  /// Clears locally recorded FlatBag launch history for [appId].
+  Future<void> clearLocalAppUsage(String appId) {
+    return _appUsageService.clearAppHistory(appId);
+  }
+
+  /// Explicitly scans the host systemd user journal for [appId] launch scopes over [lookbackDays] days.
+  Future<SystemJournalUsageResult> scanSystemJournalUsage(String appId, {int lookbackDays = 30}) {
+    return _flatpakService.scanSystemJournalUsage(appId, lookbackDays: lookbackDays);
   }
 
   /// Loads base metadata and user overrides for [appId].

@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../components/app_scrollbar.dart';
+import '../components/remote_statistics_tab.dart';
 import '../components/research_app_button.dart';
 import '../models/app_settings.dart';
 import '../models/flatpak_remote_app.dart';
+import '../services/flathub_service.dart';
 import '../utils/app_research_launcher.dart';
 import 'screenshot_viewer_dialog.dart';
 import 'custom_action_button.dart';
@@ -18,6 +20,7 @@ class RemoteAppDetailsDialog extends StatefulWidget {
   final AppSettings? settings;
   final ExternalUrlLauncher? urlLauncher;
   final PromptClipboardWriter? clipboardWriter;
+  final RemoteStatsLoader? loadStatistics;
 
   const RemoteAppDetailsDialog({
     super.key,
@@ -27,6 +30,7 @@ class RemoteAppDetailsDialog extends StatefulWidget {
     this.settings,
     this.urlLauncher,
     this.clipboardWriter,
+    this.loadStatistics,
   });
 
   @override
@@ -54,7 +58,7 @@ class _RemoteAppDetailsDialogState extends State<RemoteAppDetailsDialog> {
         width: size.width * 0.8,
         height: size.height * 0.8,
         child: DefaultTabController(
-          length: 3,
+          length: 4,
           child: Column(
             children: [
               // --- Header ---
@@ -125,16 +129,28 @@ class _RemoteAppDetailsDialogState extends State<RemoteAppDetailsDialog> {
               TabBar(
                 labelColor: Theme.of(context).colorScheme.onSurface,
                 unselectedLabelColor: Theme.of(context).colorScheme.onSurfaceVariant,
-                tabs: [
+                tabs: const [
                   Tab(text: 'Details'),
                   Tab(text: 'Screenshots'),
                   Tab(text: 'Online Data'),
+                  Tab(text: 'Statistics'),
                 ],
               ),
               // --- Tab Views ---
               Expanded(
                 child: TabBarView(
-                  children: [_buildRemoteDetailsTab(context), _buildRemoteScreenshotsTab(context), _buildRemoteOnlineDataTab(context)],
+                  children: [
+                    _buildRemoteDetailsTab(context),
+                    _buildRemoteScreenshotsTab(context),
+                    _buildRemoteOnlineDataTab(context),
+                    RemoteStatisticsTab(
+                      appId: widget.app.flatpakAppId,
+                      appName: widget.app.name,
+                      loadStatistics: widget.loadStatistics ??
+                          ({bool forceRefresh = false}) =>
+                              FlathubService().getAppStatistics(widget.app.flatpakAppId, forceRefresh: forceRefresh),
+                    ),
+                  ],
                 ),
               ),
               // --- Footer ---

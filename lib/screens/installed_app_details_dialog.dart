@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import '../components/app_scrollbar.dart';
+import '../components/local_statistics_tab.dart';
 import '../components/permissions_editor_tab.dart';
 import '../components/research_app_button.dart';
 import '../models/app_settings.dart';
 import '../models/flatpak_app.dart';
+import '../services/app_usage_service.dart';
 import '../services/flatpak_service.dart';
 import '../utils/app_research_launcher.dart';
 import 'app_icon.dart';
@@ -20,6 +22,9 @@ class InstalledAppDetailsDialog extends StatefulWidget {
   final PermissionsApplier? applyPermissionOverrides;
   final PermissionsResetter? resetPermissionOverrides;
   final ValueChanged<List<String>>? onPermissionsUpdated;
+  final LocalUsageLoader? loadLocalUsage;
+  final LocalUsageClearer? clearLocalUsage;
+  final SystemJournalScanner? scanSystemJournal;
 
   const InstalledAppDetailsDialog({
     super.key,
@@ -31,6 +36,9 @@ class InstalledAppDetailsDialog extends StatefulWidget {
     this.applyPermissionOverrides,
     this.resetPermissionOverrides,
     this.onPermissionsUpdated,
+    this.loadLocalUsage,
+    this.clearLocalUsage,
+    this.scanSystemJournal,
   });
 
   @override
@@ -67,7 +75,7 @@ class _InstalledAppDetailsDialogState extends State<InstalledAppDetailsDialog> {
         width: size.width * 0.8,
         height: size.height * 0.8,
         child: DefaultTabController(
-          length: 2,
+          length: 3,
           child: Column(
             children: [
               // --- Header ---
@@ -114,6 +122,7 @@ class _InstalledAppDetailsDialogState extends State<InstalledAppDetailsDialog> {
                 tabs: const [
                   Tab(text: 'Details'),
                   Tab(text: 'Permissions'),
+                  Tab(text: 'Statistics'),
                 ],
               ),
               // --- Tab Views ---
@@ -136,6 +145,17 @@ class _InstalledAppDetailsDialogState extends State<InstalledAppDetailsDialog> {
                         }
                         widget.onPermissionsUpdated?.call(updated);
                       },
+                    ),
+                    LocalStatisticsTab(
+                      appId: app.application,
+                      appName: app.name,
+                      loadLocalUsage: widget.loadLocalUsage ??
+                          () => AppUsageService().getLocalUsageSummary(app.application),
+                      clearLocalUsage: widget.clearLocalUsage ??
+                          () => AppUsageService().clearAppHistory(app.application),
+                      scanSystemJournal: widget.scanSystemJournal ??
+                          ({required int lookbackDays}) =>
+                              FlatpakService().scanSystemJournalUsage(app.application, lookbackDays: lookbackDays),
                     ),
                   ],
                 ),
