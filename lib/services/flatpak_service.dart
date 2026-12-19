@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import '../models/app_statistics.dart';
 import '../models/flatpak_app.dart';
 import '../models/flatpak_permissions.dart';
 import '../utils/app_logger.dart';
@@ -269,6 +270,63 @@ class FlatpakService {
       final msg = 'Failed to run flatpak override --reset: $e';
       AppLogger().addMessage(msg);
       return msg;
+    }
+  }
+
+  /// Scans the host systemd user journal on demand for Flatpak launch scopes matching [appId]
+  /// over the past [lookbackDays] days. Routed via [HostCommandRunner] (`flatpak-spawn --host` in Flatpak).
+  Future<SystemJournalUsageResult> scanSystemJournalUsage(
+    String appId, {
+    int lookbackDays = 30,
+    DateTime? now,
+  }) async {
+    final scopeRegex = AppStatisticsFormatter.buildSystemdScopeRegex(appId);
+    try {
+      final result = await _commandRunner.run('journalctl', [
+        '--user',
+        '_COMM=systemd',
+        '--since',
+        '$lookbackDays days ago',
+        '--no-pager',
+        '-g',
+        scopeRegex,
+        '--output=short-unix',
+      ]);
+
+      final stdoutText = (result.stdout as String?) ?? '';
+      final stderrText = ((result.stderr as String?) ?? '').trim();
+
+      if (result.exitCode == 0) {
+        final sessions = AppStatisticsFormatter.parseSystemdJournalOutput(stdoutText, appId);
+        return SystemJournalUsageResult(
+          lookbackDays: lookbackDays,
+          summary: LocalUsageSummary.fromSessions(sessions, now: now),
+        );
+      }
+
+      // journalctl exits 1 when no entries match the grep filter on some systemd versions.
+      if (result.exitCode == 1 && stderrText.isEmpty) {
+        return SystemJournalUsageResult(
+          lookbackDays: lookbackDays,
+          summary: LocalUsageSummary.fromSessions(const [], now: now),
+        );
+      }
+
+      final msg = stderrText.isNotEmpty ? stderrText : 'journalctl exited with code ${result.exitCode}';
+      AppLogger().addMessage('System journal scan failed for $appId: $msg');
+      return SystemJournalUsageResult(
+        lookbackDays: lookbackDays,
+        summary: LocalUsageSummary.fromSessions(const [], now: now),
+        error: msg,
+      );
+    } catch (e) {
+      final msg = 'Unable to run journalctl (systemd user journal may be unavailable): $e';
+      AppLogger().addMessage('System journal scan error for $appId: $msg');
+      return SystemJournalUsageResult(
+        lookbackDays: lookbackDays,
+        summary: LocalUsageSummary.fromSessions(const [], now: now),
+        error: msg,
+      );
     }
   }
 

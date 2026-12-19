@@ -323,6 +323,8 @@ class _MyHomePageState extends State<MyHomePage> with WindowListener {
   Future<void> _launchFlatpakApp({required String appId, required String appName}) async {
     if (!_state.markAppLaunching(appId)) return;
 
+    final startedAt = DateTime.now();
+    _state.recordAppLaunchStart(appId, startedAt);
     _state.log('Executing $appName...');
 
     if (mounted) {
@@ -350,17 +352,26 @@ class _MyHomePageState extends State<MyHomePage> with WindowListener {
     }
 
     final result = await _state.executeAppCommand(appId);
-    if (!mounted) return;
+    final endedAt = DateTime.now();
+    if (!mounted) {
+      if (result == 0) {
+        await _state.completeAppLaunchSession(appId, startedAt, endedAt);
+      }
+      return;
+    }
 
     final wasStillLaunching = _state.isAppLaunching(appId);
     _state.clearAppLaunching(appId);
 
     if (result == 0) {
+      await _state.completeAppLaunchSession(appId, startedAt, endedAt);
       _state.log('$appName was successfully executed.');
       if (wasStillLaunching && !_state.hasLaunchingApps) {
         _dismissLaunchSnackBar();
       }
     } else if (wasStillLaunching) {
+      await _state.removeAppLaunchSession(appId, startedAt);
+      if (!mounted) return;
       _dismissLaunchSnackBar();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -368,6 +379,8 @@ class _MyHomePageState extends State<MyHomePage> with WindowListener {
           behavior: SnackBarBehavior.floating,
         ),
       );
+    } else {
+      await _state.completeAppLaunchSession(appId, startedAt, endedAt);
     }
   }
 
@@ -477,6 +490,10 @@ class _MyHomePageState extends State<MyHomePage> with WindowListener {
         applyPermissionOverrides: (args) => _state.applyPermissionOverrides(app.application, args),
         resetPermissionOverrides: () => _state.resetPermissionOverrides(app.application),
         onPermissionsUpdated: (updated) => _state.updateInstalledAppPermissionsSummary(app.application, updated),
+        loadLocalUsage: () => _state.getLocalAppUsage(app.application),
+        clearLocalUsage: () => _state.clearLocalAppUsage(app.application),
+        scanSystemJournal: ({required int lookbackDays}) =>
+            _state.scanSystemJournalUsage(app.application, lookbackDays: lookbackDays),
       ),
     );
   }
@@ -489,6 +506,8 @@ class _MyHomePageState extends State<MyHomePage> with WindowListener {
         onInstall: () => _installApp(app),
         dataFetcher: _state.fetchRawAppDetails(app.flatpakAppId),
         settings: _state.settings,
+        loadStatistics: ({bool forceRefresh = false}) =>
+            _state.fetchRemoteAppStatistics(app.flatpakAppId, forceRefresh: forceRefresh),
       ),
     );
   }
