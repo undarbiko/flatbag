@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../components/app_scrollbar.dart';
 import '../components/dual_scroll_grid_viewport.dart';
+import '../components/scroll_to_selected_list.dart';
 import '../main.dart'; // Import to access SemanticColors
 import '../models/flatpak_remote_app.dart';
 import '../state/home_state.dart';
@@ -206,36 +207,95 @@ class _RemoteListView extends StatelessWidget {
   Widget build(BuildContext context) {
     if (state.isCategorySortActive) {
       final groups = state.groupedRemoteApps;
-      return CustomScrollView(
+      int? selectedGroupIndex;
+      int? selectedItemIndex;
+      int? selectedFlatIndex;
+      int runningFlatIndex = 0;
+
+      for (int g = 0; g < groups.length; g++) {
+        runningFlatIndex++;
+        final group = groups[g];
+        if (selectedGroupIndex == null && state.selectedAppId != null) {
+          final idx = group.apps.indexWhere((a) => a.flatpakAppId == state.selectedAppId);
+          if (idx != -1) {
+            selectedGroupIndex = g;
+            selectedItemIndex = idx;
+            selectedFlatIndex = runningFlatIndex + idx;
+          }
+        }
+        runningFlatIndex += group.apps.length;
+      }
+
+      return ScrollToSelectedList(
         controller: state.scrollController,
-        slivers: [
-          for (final group in groups) ...[
-            SliverToBoxAdapter(child: CategorySectionHeader(category: group.category, count: group.apps.length)),
-            SliverList.builder(
-              itemCount: group.apps.length,
-              itemBuilder: (context, index) => _RemoteListItem(
-                state: state,
-                app: group.apps[index],
-                onAppMainAction: onAppMainAction,
+        scrollToSelectedListenable: state.scrollToSelectedRequest,
+        animate: state.settings.animateScrollToSelected,
+        selectedFlatIndex: selectedFlatIndex,
+        totalItemCount: runningFlatIndex,
+        builder: (context, selectedItemKey, onItemBuilt) {
+          int groupStartFlatIndex = 0;
+          final slivers = <Widget>[];
+          for (int g = 0; g < groups.length; g++) {
+            final group = groups[g];
+            final int itemsStartIndex = groupStartFlatIndex + 1;
+            slivers.add(
+              SliverToBoxAdapter(child: CategorySectionHeader(category: group.category, count: group.apps.length)),
+            );
+            slivers.add(
+              SliverList.builder(
+                itemCount: group.apps.length,
+                itemBuilder: (context, index) {
+                  onItemBuilt(itemsStartIndex + index);
+                  final isKeyTarget = g == selectedGroupIndex && index == selectedItemIndex;
+                  return _RemoteListItem(
+                    key: isKeyTarget ? selectedItemKey : null,
+                    state: state,
+                    app: group.apps[index],
+                    onAppMainAction: onAppMainAction,
+                  );
+                },
               ),
-            ),
-          ],
-          const SliverToBoxAdapter(child: SizedBox(height: 16)),
-        ],
+            );
+            groupStartFlatIndex += 1 + group.apps.length;
+          }
+          slivers.add(const SliverToBoxAdapter(child: SizedBox(height: 16)));
+          return CustomScrollView(controller: state.scrollController, slivers: slivers);
+        },
       );
     }
 
     final apps = state.filteredRemoteApps;
-    return ListView.builder(
+    final int selectedIndex = state.selectedAppId == null
+        ? -1
+        : apps.indexWhere((a) => a.flatpakAppId == state.selectedAppId);
+
+    return ScrollToSelectedList(
       controller: state.scrollController,
-      itemCount: apps.length,
-      itemBuilder: (context, index) => _RemoteListItem(state: state, app: apps[index], onAppMainAction: onAppMainAction),
+      scrollToSelectedListenable: state.scrollToSelectedRequest,
+      animate: state.settings.animateScrollToSelected,
+      selectedFlatIndex: selectedIndex >= 0 ? selectedIndex : null,
+      totalItemCount: apps.length,
+      builder: (context, selectedItemKey, onItemBuilt) {
+        return ListView.builder(
+          controller: state.scrollController,
+          itemCount: apps.length,
+          itemBuilder: (context, index) {
+            onItemBuilt(index);
+            return _RemoteListItem(
+              key: index == selectedIndex ? selectedItemKey : null,
+              state: state,
+              app: apps[index],
+              onAppMainAction: onAppMainAction,
+            );
+          },
+        );
+      },
     );
   }
 }
 
 class _RemoteListItem extends StatelessWidget {
-  const _RemoteListItem({required this.state, required this.app, this.onAppMainAction});
+  const _RemoteListItem({super.key, required this.state, required this.app, this.onAppMainAction});
 
   final HomeState state;
   final FlatpakRemoteApp app;
@@ -352,6 +412,36 @@ class _RemoteIconsView extends StatelessWidget {
         ? groups.fold(0, (maxCount, group) => math.max(maxCount, group.apps.length))
         : apps.length;
 
+    int? selectedGroupIndex;
+    int? selectedItemIndex;
+    GridSelectedTarget? selectedTarget;
+    if (state.selectedAppId != null) {
+      if (groups != null) {
+        final precedingCounts = <int>[];
+        for (int g = 0; g < groups.length; g++) {
+          final idx = groups[g].apps.indexWhere((a) => a.flatpakAppId == state.selectedAppId);
+          if (idx != -1) {
+            selectedGroupIndex = g;
+            selectedItemIndex = idx;
+            selectedTarget = GridSelectedTarget(
+              itemIndex: idx,
+              precedingGroupItemCounts: precedingCounts,
+              hasCategoryHeaders: true,
+              topPadding: 0.0,
+            );
+            break;
+          }
+          precedingCounts.add(groups[g].apps.length);
+        }
+      } else {
+        final idx = apps.indexWhere((a) => a.flatpakAppId == state.selectedAppId);
+        if (idx != -1) {
+          selectedItemIndex = idx;
+          selectedTarget = GridSelectedTarget(itemIndex: idx, topPadding: 16.0);
+        }
+      }
+    }
+
     return DualScrollGridViewport(
       verticalController: state.scrollController,
       minColumnsEnabled: state.settings.iconViewFixedColumnsEnabled,
@@ -363,21 +453,27 @@ class _RemoteIconsView extends StatelessWidget {
       crossAxisSpacing: 12,
       mainAxisSpacing: 12,
       horizontalPadding: 16.0,
-      builder: (context, gridDelegate) {
+      scrollToSelectedListenable: state.scrollToSelectedRequest,
+      animateScrollToSelected: state.settings.animateScrollToSelected,
+      selectedTarget: selectedTarget,
+      builder: (context, gridDelegate, selectedItemKey) {
         if (groups != null) {
           return CustomScrollView(
             controller: state.scrollController,
             slivers: [
-              for (final group in groups) ...[
-                SliverToBoxAdapter(child: CategorySectionHeader(category: group.category, count: group.apps.length)),
+              for (int g = 0; g < groups.length; g++) ...[
+                SliverToBoxAdapter(
+                  child: CategorySectionHeader(category: groups[g].category, count: groups[g].apps.length),
+                ),
                 SliverPadding(
                   padding: const EdgeInsets.symmetric(horizontal: 16.0),
                   sliver: SliverGrid.builder(
                     gridDelegate: gridDelegate,
-                    itemCount: group.apps.length,
+                    itemCount: groups[g].apps.length,
                     itemBuilder: (context, index) => _RemoteIconItem(
+                      key: (g == selectedGroupIndex && index == selectedItemIndex) ? selectedItemKey : null,
                       state: state,
-                      app: group.apps[index],
+                      app: groups[g].apps[index],
                       textScale: textScale,
                       onAppMainAction: onAppMainAction,
                     ),
@@ -395,6 +491,7 @@ class _RemoteIconsView extends StatelessWidget {
           gridDelegate: gridDelegate,
           itemCount: apps.length,
           itemBuilder: (context, index) => _RemoteIconItem(
+            key: index == selectedItemIndex ? selectedItemKey : null,
             state: state,
             app: apps[index],
             textScale: textScale,
@@ -407,7 +504,7 @@ class _RemoteIconsView extends StatelessWidget {
 }
 
 class _RemoteIconItem extends StatelessWidget {
-  const _RemoteIconItem({required this.state, required this.app, required this.textScale, this.onAppMainAction});
+  const _RemoteIconItem({super.key, required this.state, required this.app, required this.textScale, this.onAppMainAction});
 
   final HomeState state;
   final FlatpakRemoteApp app;
@@ -535,6 +632,36 @@ class _RemoteGridView extends StatelessWidget {
         ? groups.fold(0, (maxCount, group) => math.max(maxCount, group.apps.length))
         : apps.length;
 
+    int? selectedGroupIndex;
+    int? selectedItemIndex;
+    GridSelectedTarget? selectedTarget;
+    if (state.selectedAppId != null) {
+      if (groups != null) {
+        final precedingCounts = <int>[];
+        for (int g = 0; g < groups.length; g++) {
+          final idx = groups[g].apps.indexWhere((a) => a.flatpakAppId == state.selectedAppId);
+          if (idx != -1) {
+            selectedGroupIndex = g;
+            selectedItemIndex = idx;
+            selectedTarget = GridSelectedTarget(
+              itemIndex: idx,
+              precedingGroupItemCounts: precedingCounts,
+              hasCategoryHeaders: true,
+              topPadding: 0.0,
+            );
+            break;
+          }
+          precedingCounts.add(groups[g].apps.length);
+        }
+      } else {
+        final idx = apps.indexWhere((a) => a.flatpakAppId == state.selectedAppId);
+        if (idx != -1) {
+          selectedItemIndex = idx;
+          selectedTarget = GridSelectedTarget(itemIndex: idx, topPadding: 16.0);
+        }
+      }
+    }
+
     return DualScrollGridViewport(
       verticalController: state.scrollController,
       minColumnsEnabled: state.settings.gridViewFixedColumnsEnabled,
@@ -546,21 +673,27 @@ class _RemoteGridView extends StatelessWidget {
       crossAxisSpacing: 8,
       mainAxisSpacing: 8,
       horizontalPadding: 16.0,
-      builder: (context, gridDelegate) {
+      scrollToSelectedListenable: state.scrollToSelectedRequest,
+      animateScrollToSelected: state.settings.animateScrollToSelected,
+      selectedTarget: selectedTarget,
+      builder: (context, gridDelegate, selectedItemKey) {
         if (groups != null) {
           return CustomScrollView(
             controller: state.scrollController,
             slivers: [
-              for (final group in groups) ...[
-                SliverToBoxAdapter(child: CategorySectionHeader(category: group.category, count: group.apps.length)),
+              for (int g = 0; g < groups.length; g++) ...[
+                SliverToBoxAdapter(
+                  child: CategorySectionHeader(category: groups[g].category, count: groups[g].apps.length),
+                ),
                 SliverPadding(
                   padding: const EdgeInsets.symmetric(horizontal: 16.0),
                   sliver: SliverGrid.builder(
                     gridDelegate: gridDelegate,
-                    itemCount: group.apps.length,
+                    itemCount: groups[g].apps.length,
                     itemBuilder: (context, index) => _RemoteGridCard(
+                      key: (g == selectedGroupIndex && index == selectedItemIndex) ? selectedItemKey : null,
                       state: state,
-                      app: group.apps[index],
+                      app: groups[g].apps[index],
                       onAppMainAction: onAppMainAction,
                     ),
                   ),
@@ -576,7 +709,12 @@ class _RemoteGridView extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           gridDelegate: gridDelegate,
           itemCount: apps.length,
-          itemBuilder: (context, index) => _RemoteGridCard(state: state, app: apps[index], onAppMainAction: onAppMainAction),
+          itemBuilder: (context, index) => _RemoteGridCard(
+            key: index == selectedItemIndex ? selectedItemKey : null,
+            state: state,
+            app: apps[index],
+            onAppMainAction: onAppMainAction,
+          ),
         );
       },
     );
@@ -584,7 +722,7 @@ class _RemoteGridView extends StatelessWidget {
 }
 
 class _RemoteGridCard extends StatelessWidget {
-  const _RemoteGridCard({required this.state, required this.app, this.onAppMainAction});
+  const _RemoteGridCard({super.key, required this.state, required this.app, this.onAppMainAction});
 
   final HomeState state;
   final FlatpakRemoteApp app;

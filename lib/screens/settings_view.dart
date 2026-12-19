@@ -42,6 +42,13 @@ class SettingsView extends StatelessWidget {
                   value: state.draftSettings.doubleClickMainAction,
                   onChanged: (value) => state.updateDraftSettings(doubleClickMainAction: value),
                 ),
+                _SettingsCheckboxRow(
+                  key: const Key('settings_animate_scroll_to_selected_toggle'),
+                  title: 'Animate Scroll to Selected App',
+                  subtitle: 'Smoothly animate instead of jumping immediately when clicking the selected app name in the header.',
+                  value: state.draftSettings.animateScrollToSelected,
+                  onChanged: (value) => state.updateDraftSettings(animateScrollToSelected: value),
+                ),
                 _SettingsDropdownRow<String>(
                   title: 'Default Installation Scope',
                   subtitle: 'Select the default scope when installing new applications.',

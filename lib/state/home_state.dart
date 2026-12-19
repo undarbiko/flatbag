@@ -49,6 +49,7 @@ class HomeState extends ChangeNotifier {
   // --- Controllers ---
   final ScrollController scrollController = ScrollController();
   final TextEditingController searchController = TextEditingController();
+  final ValueNotifier<int> scrollToSelectedRequest = ValueNotifier<int>(0);
 
   String? selectedAppId;
   String searchQuery = '';
@@ -78,7 +79,14 @@ class HomeState extends ChangeNotifier {
   void dispose() {
     scrollController.dispose();
     searchController.dispose();
+    scrollToSelectedRequest.dispose();
     super.dispose();
+  }
+
+  /// Signals the active list/grid view to scroll to the currently selected application.
+  void requestScrollToSelected() {
+    if (selectedAppId == null) return;
+    scrollToSelectedRequest.value++;
   }
 
   // --- Actions & State Updates ---
@@ -266,6 +274,7 @@ class HomeState extends ChangeNotifier {
     bool? persistWindowSize,
     bool? autoCheckUpdates,
     bool? doubleClickMainAction,
+    bool? animateScrollToSelected,
     String? defaultInstallScope,
     String? themeMode,
     int? accentColor,
@@ -297,6 +306,7 @@ class HomeState extends ChangeNotifier {
     if (persistWindowSize != null) draftSettings.persistWindowSize = persistWindowSize;
     if (autoCheckUpdates != null) draftSettings.autoCheckUpdates = autoCheckUpdates;
     if (doubleClickMainAction != null) draftSettings.doubleClickMainAction = doubleClickMainAction;
+    if (animateScrollToSelected != null) draftSettings.animateScrollToSelected = animateScrollToSelected;
     if (defaultInstallScope != null) draftSettings.defaultInstallScope = defaultInstallScope;
     if (themeMode != null) {
       draftSettings.themeMode = themeMode;

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../components/app_scrollbar.dart';
 import '../components/dual_scroll_grid_viewport.dart';
+import '../components/scroll_to_selected_list.dart';
 import '../models/flatpak_app.dart';
 import '../state/home_state.dart';
 import 'app_icon.dart';
@@ -113,31 +114,90 @@ class _InstalledAppListView extends StatelessWidget {
   Widget build(BuildContext context) {
     if (state.isCategorySortActive) {
       final groups = state.groupedInstalledApps;
-      return CustomScrollView(
+      int? selectedGroupIndex;
+      int? selectedItemIndex;
+      int? selectedFlatIndex;
+      int runningFlatIndex = 0;
+
+      for (int g = 0; g < groups.length; g++) {
+        runningFlatIndex++; // Account for the CategorySectionHeader
+        final group = groups[g];
+        if (selectedGroupIndex == null && state.selectedAppId != null) {
+          final idx = group.apps.indexWhere((a) => a.uniqueId == state.selectedAppId);
+          if (idx != -1) {
+            selectedGroupIndex = g;
+            selectedItemIndex = idx;
+            selectedFlatIndex = runningFlatIndex + idx;
+          }
+        }
+        runningFlatIndex += group.apps.length;
+      }
+
+      return ScrollToSelectedList(
         controller: state.scrollController,
-        slivers: [
-          for (final group in groups) ...[
-            SliverToBoxAdapter(child: CategorySectionHeader(category: group.category, count: group.apps.length)),
-            SliverList.builder(
-              itemCount: group.apps.length,
-              itemBuilder: (context, index) => _InstalledAppListItem(
-                state: state,
-                app: group.apps[index],
-                onAppMainAction: onAppMainAction,
+        scrollToSelectedListenable: state.scrollToSelectedRequest,
+        animate: state.settings.animateScrollToSelected,
+        selectedFlatIndex: selectedFlatIndex,
+        totalItemCount: runningFlatIndex,
+        builder: (context, selectedItemKey, onItemBuilt) {
+          int groupStartFlatIndex = 0;
+          final slivers = <Widget>[];
+          for (int g = 0; g < groups.length; g++) {
+            final group = groups[g];
+            final int itemsStartIndex = groupStartFlatIndex + 1;
+            slivers.add(
+              SliverToBoxAdapter(child: CategorySectionHeader(category: group.category, count: group.apps.length)),
+            );
+            slivers.add(
+              SliverList.builder(
+                itemCount: group.apps.length,
+                itemBuilder: (context, index) {
+                  onItemBuilt(itemsStartIndex + index);
+                  final isKeyTarget = g == selectedGroupIndex && index == selectedItemIndex;
+                  return _InstalledAppListItem(
+                    key: isKeyTarget ? selectedItemKey : null,
+                    state: state,
+                    app: group.apps[index],
+                    onAppMainAction: onAppMainAction,
+                  );
+                },
               ),
-            ),
-          ],
-          const SliverToBoxAdapter(child: SizedBox(height: 16)),
-        ],
+            );
+            groupStartFlatIndex += 1 + group.apps.length;
+          }
+          slivers.add(const SliverToBoxAdapter(child: SizedBox(height: 16)));
+          return CustomScrollView(controller: state.scrollController, slivers: slivers);
+        },
       );
     }
 
     final apps = state.filteredApps;
-    return ListView.builder(
-      // Attach the controller to synchronize scrolling with the main window's scrollbar.
+    final int selectedIndex = state.selectedAppId == null
+        ? -1
+        : apps.indexWhere((a) => a.uniqueId == state.selectedAppId);
+
+    return ScrollToSelectedList(
       controller: state.scrollController,
-      itemCount: apps.length,
-      itemBuilder: (context, index) => _InstalledAppListItem(state: state, app: apps[index], onAppMainAction: onAppMainAction),
+      scrollToSelectedListenable: state.scrollToSelectedRequest,
+      animate: state.settings.animateScrollToSelected,
+      selectedFlatIndex: selectedIndex >= 0 ? selectedIndex : null,
+      totalItemCount: apps.length,
+      builder: (context, selectedItemKey, onItemBuilt) {
+        return ListView.builder(
+          // Attach the controller to synchronize scrolling with the main window's scrollbar.
+          controller: state.scrollController,
+          itemCount: apps.length,
+          itemBuilder: (context, index) {
+            onItemBuilt(index);
+            return _InstalledAppListItem(
+              key: index == selectedIndex ? selectedItemKey : null,
+              state: state,
+              app: apps[index],
+              onAppMainAction: onAppMainAction,
+            );
+          },
+        );
+      },
     );
   }
 }
@@ -147,7 +207,7 @@ class _InstalledAppListItem extends StatelessWidget {
   final FlatpakApp app;
   final ValueChanged<FlatpakApp>? onAppMainAction;
 
-  const _InstalledAppListItem({required this.state, required this.app, this.onAppMainAction});
+  const _InstalledAppListItem({super.key, required this.state, required this.app, this.onAppMainAction});
 
   @override
   Widget build(BuildContext context) {
@@ -237,6 +297,36 @@ class _InstalledAppGridView extends StatelessWidget {
         ? groups.fold(0, (maxCount, group) => math.max(maxCount, group.apps.length))
         : apps.length;
 
+    int? selectedGroupIndex;
+    int? selectedItemIndex;
+    GridSelectedTarget? selectedTarget;
+    if (state.selectedAppId != null) {
+      if (groups != null) {
+        final precedingCounts = <int>[];
+        for (int g = 0; g < groups.length; g++) {
+          final idx = groups[g].apps.indexWhere((a) => a.uniqueId == state.selectedAppId);
+          if (idx != -1) {
+            selectedGroupIndex = g;
+            selectedItemIndex = idx;
+            selectedTarget = GridSelectedTarget(
+              itemIndex: idx,
+              precedingGroupItemCounts: precedingCounts,
+              hasCategoryHeaders: true,
+              topPadding: 0.0,
+            );
+            break;
+          }
+          precedingCounts.add(groups[g].apps.length);
+        }
+      } else {
+        final idx = apps.indexWhere((a) => a.uniqueId == state.selectedAppId);
+        if (idx != -1) {
+          selectedItemIndex = idx;
+          selectedTarget = GridSelectedTarget(itemIndex: idx, topPadding: 8.0);
+        }
+      }
+    }
+
     return DualScrollGridViewport(
       verticalController: state.scrollController,
       minColumnsEnabled: state.settings.gridViewFixedColumnsEnabled,
@@ -248,21 +338,27 @@ class _InstalledAppGridView extends StatelessWidget {
       crossAxisSpacing: 8,
       mainAxisSpacing: 8,
       horizontalPadding: 8.0,
-      builder: (context, gridDelegate) {
+      scrollToSelectedListenable: state.scrollToSelectedRequest,
+      animateScrollToSelected: state.settings.animateScrollToSelected,
+      selectedTarget: selectedTarget,
+      builder: (context, gridDelegate, selectedItemKey) {
         if (groups != null) {
           return CustomScrollView(
             controller: state.scrollController,
             slivers: [
-              for (final group in groups) ...[
-                SliverToBoxAdapter(child: CategorySectionHeader(category: group.category, count: group.apps.length)),
+              for (int g = 0; g < groups.length; g++) ...[
+                SliverToBoxAdapter(
+                  child: CategorySectionHeader(category: groups[g].category, count: groups[g].apps.length),
+                ),
                 SliverPadding(
                   padding: const EdgeInsets.symmetric(horizontal: 8.0),
                   sliver: SliverGrid.builder(
                     gridDelegate: gridDelegate,
-                    itemCount: group.apps.length,
+                    itemCount: groups[g].apps.length,
                     itemBuilder: (context, index) => _InstalledAppGridCard(
+                      key: (g == selectedGroupIndex && index == selectedItemIndex) ? selectedItemKey : null,
                       state: state,
-                      app: group.apps[index],
+                      app: groups[g].apps[index],
                       onAppMainAction: onAppMainAction,
                     ),
                   ),
@@ -278,7 +374,12 @@ class _InstalledAppGridView extends StatelessWidget {
           padding: const EdgeInsets.all(8.0),
           gridDelegate: gridDelegate,
           itemCount: apps.length,
-          itemBuilder: (context, index) => _InstalledAppGridCard(state: state, app: apps[index], onAppMainAction: onAppMainAction),
+          itemBuilder: (context, index) => _InstalledAppGridCard(
+            key: index == selectedItemIndex ? selectedItemKey : null,
+            state: state,
+            app: apps[index],
+            onAppMainAction: onAppMainAction,
+          ),
         );
       },
     );
@@ -290,7 +391,7 @@ class _InstalledAppGridCard extends StatelessWidget {
   final FlatpakApp app;
   final ValueChanged<FlatpakApp>? onAppMainAction;
 
-  const _InstalledAppGridCard({required this.state, required this.app, this.onAppMainAction});
+  const _InstalledAppGridCard({super.key, required this.state, required this.app, this.onAppMainAction});
 
   @override
   Widget build(BuildContext context) {
@@ -408,6 +509,36 @@ class _InstalledAppIconView extends StatelessWidget {
         ? groups.fold(0, (maxCount, group) => math.max(maxCount, group.apps.length))
         : apps.length;
 
+    int? selectedGroupIndex;
+    int? selectedItemIndex;
+    GridSelectedTarget? selectedTarget;
+    if (state.selectedAppId != null) {
+      if (groups != null) {
+        final precedingCounts = <int>[];
+        for (int g = 0; g < groups.length; g++) {
+          final idx = groups[g].apps.indexWhere((a) => a.uniqueId == state.selectedAppId);
+          if (idx != -1) {
+            selectedGroupIndex = g;
+            selectedItemIndex = idx;
+            selectedTarget = GridSelectedTarget(
+              itemIndex: idx,
+              precedingGroupItemCounts: precedingCounts,
+              hasCategoryHeaders: true,
+              topPadding: 0.0,
+            );
+            break;
+          }
+          precedingCounts.add(groups[g].apps.length);
+        }
+      } else {
+        final idx = apps.indexWhere((a) => a.uniqueId == state.selectedAppId);
+        if (idx != -1) {
+          selectedItemIndex = idx;
+          selectedTarget = GridSelectedTarget(itemIndex: idx, topPadding: 16.0);
+        }
+      }
+    }
+
     return DualScrollGridViewport(
       verticalController: state.scrollController,
       minColumnsEnabled: state.settings.iconViewFixedColumnsEnabled,
@@ -419,21 +550,27 @@ class _InstalledAppIconView extends StatelessWidget {
       crossAxisSpacing: 12,
       mainAxisSpacing: 12,
       horizontalPadding: 16.0,
-      builder: (context, gridDelegate) {
+      scrollToSelectedListenable: state.scrollToSelectedRequest,
+      animateScrollToSelected: state.settings.animateScrollToSelected,
+      selectedTarget: selectedTarget,
+      builder: (context, gridDelegate, selectedItemKey) {
         if (groups != null) {
           return CustomScrollView(
             controller: state.scrollController,
             slivers: [
-              for (final group in groups) ...[
-                SliverToBoxAdapter(child: CategorySectionHeader(category: group.category, count: group.apps.length)),
+              for (int g = 0; g < groups.length; g++) ...[
+                SliverToBoxAdapter(
+                  child: CategorySectionHeader(category: groups[g].category, count: groups[g].apps.length),
+                ),
                 SliverPadding(
                   padding: const EdgeInsets.symmetric(horizontal: 16.0),
                   sliver: SliverGrid.builder(
                     gridDelegate: gridDelegate,
-                    itemCount: group.apps.length,
+                    itemCount: groups[g].apps.length,
                     itemBuilder: (context, index) => _InstalledAppIconItem(
+                      key: (g == selectedGroupIndex && index == selectedItemIndex) ? selectedItemKey : null,
                       state: state,
-                      app: group.apps[index],
+                      app: groups[g].apps[index],
                       textScale: textScale,
                       onAppMainAction: onAppMainAction,
                     ),
@@ -451,6 +588,7 @@ class _InstalledAppIconView extends StatelessWidget {
           gridDelegate: gridDelegate,
           itemCount: apps.length,
           itemBuilder: (context, index) => _InstalledAppIconItem(
+            key: index == selectedItemIndex ? selectedItemKey : null,
             state: state,
             app: apps[index],
             textScale: textScale,
@@ -468,7 +606,7 @@ class _InstalledAppIconItem extends StatelessWidget {
   final double textScale;
   final ValueChanged<FlatpakApp>? onAppMainAction;
 
-  const _InstalledAppIconItem({required this.state, required this.app, required this.textScale, this.onAppMainAction});
+  const _InstalledAppIconItem({super.key, required this.state, required this.app, required this.textScale, this.onAppMainAction});
 
   @override
   Widget build(BuildContext context) {

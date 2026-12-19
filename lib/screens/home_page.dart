@@ -139,6 +139,11 @@ class _MyHomePageState extends State<MyHomePage> {
               if (_state.currentView == AppView.installedApps)
                 ActionsPanel(
                   selectedApp: selectedApp,
+                  onAppNameTap: selectedApp != null
+                      ? () => _handleScrollToSelected(
+                          isVisible: _state.filteredApps.any((a) => a.uniqueId == selectedApp.uniqueId),
+                        )
+                      : null,
                   onExecute: selectedApp != null ? () => _executeApp(selectedApp) : null,
                   onDetails: selectedApp != null ? () => _showDetails(selectedApp) : null,
                   onUninstall: selectedApp != null ? () => _uninstallApp(selectedApp) : null,
@@ -146,6 +151,11 @@ class _MyHomePageState extends State<MyHomePage> {
               if (_state.currentView == AppView.remoteApps)
                 RemoteActionsPanel(
                   selectedApp: selectedRemoteApp,
+                  onAppNameTap: selectedRemoteApp != null
+                      ? () => _handleScrollToSelected(
+                          isVisible: _state.filteredRemoteApps.any((a) => a.flatpakAppId == selectedRemoteApp.flatpakAppId),
+                        )
+                      : null,
                   onInstall: selectedRemoteApp != null ? () => _installApp(selectedRemoteApp) : null,
                   onExecute: selectedRemoteApp != null ? () => _executeRemoteApp(selectedRemoteApp) : null,
                   onDetails: selectedRemoteApp != null ? () => _showRemoteAppDetails(selectedRemoteApp) : null,
@@ -209,6 +219,16 @@ class _MyHomePageState extends State<MyHomePage> {
   }
 
   // --- Helper Methods ---
+
+  void _handleScrollToSelected({required bool isVisible}) {
+    if (!isVisible) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('Selected app is hidden by the current filter.')));
+      return;
+    }
+    _state.requestScrollToSelected();
+  }
 
   String _getStatusBarText() {
     if (_state.statusTextOverride != null) {
