@@ -55,7 +55,7 @@ Flathub builds run without network access, so Flutter SDK and pub dependencies m
 
 | Permission | Reason |
 | --- | --- |
-| `--talk-name=org.freedesktop.Flatpak` | Required for `flatpak-spawn --host` so FlatBag can list, launch, install, update, and uninstall host Flatpak applications and add the Flathub remote when missing. |
+| `--talk-name=org.freedesktop.Flatpak` | Required for `flatpak-spawn --host` so FlatBag can list, launch, install, update, and uninstall host Flatpak applications, manage per-app permission overrides, and add the Flathub remote when missing. |
 | `--filesystem=/var/lib/flatpak:ro` | Read-only access to system Flatpak exports and metadata for app icons, `.desktop` categories/keywords, install dates, and sandbox permissions (without requesting `--filesystem=host`). |
 | `--filesystem=xdg-data/flatpak:ro` | Read-only access to user Flatpak exports and metadata (`~/.local/share/flatpak`). |
 | `--share=network` | Fetches Flathub AppStream catalog metadata, EOL/rebase info, app details, and screenshots. |

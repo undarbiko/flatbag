@@ -11,11 +11,12 @@ FlatBag makes use of the Flathub online API in order to fetch updated data.
 
 ## Features
 
-* **Browse & Search:** Easily find installed applications and search for new ones from Flathub.
-* **Install & Uninstall:** Manage your Flatpak applications (both user and system-wide) with a simple click.
-* **Updates:** Check for and apply Flatpak updates.
-* **App Details:** View rich information, screenshots, and release notes powered by Flathub data.
-* **Background Tasks:** Queue multiple operations (installations, updates, uninstalls) and track their progress via the built-in process manager.
+* **Browse, Filter & Sort:** Explore installed applications and the Flathub catalog in **List**, **Grid Cards**, or **Icons** views with search, category filtering, **Sort by Category** section headers, subtle highlights for already-installed remote apps, and clickable selected app names in headers to scroll directly to the selected item (instant or animated).
+* **Launch, Install & Uninstall:** Launch apps via double-click or the **Execute** button (with a dimmed hourglass launching indicator, focus-blur auto-dismiss, and duplicate-launch guard), manage user and system-wide installations, and automatically detect or add a missing `flathub` remote before installing.
+* **Sandbox Permissions Editor:** Manage per-application user overrides directly inside **Installed App Details** (`Permissions` tab) using checkboxes for Share, Sockets, Devices, System/Home and XDG user folders (`Read/Write`, `Read-Only`, `Create`), Custom Paths, and Environment Variables, with override indicators, batched Apply/Discard, Reset to Defaults, and built-in safeguards when editing FlatBag's own permissions.
+* **App Details & AI / Web Research:** Inspect technical metadata, release notes, screenshots, and online links, plus an optional customizable split-button (**Google Search**, **Bing Search**, **Perplexity**, **ChatGPT**, **Claude**, **Custom URL**, or **Copy Prompt**) to research applications in your browser.
+* **Updates & Background Tasks:** Check for and apply Flatpak updates (including EOL migration/removal handling) and queue multiple operations in the built-in background process manager.
+* **Desktop Customization & Offline Resilience:** Configure Light/Dark/System themes, accent colors, font scaling, customizable dual-axis desktop scrollbars, minimum items-per-row grid layouts with horizontal scrolling, window size persistence, and cached Flathub browsing when offline.
 
 ## Screenshots
 
@@ -102,9 +103,9 @@ During execution, FlatBag interacts with the following resources:
   * `sizes_cache.json` (App download sizes cache)
 
 **External Commands Executed:**
-* `flatpak` (for `list`, `run`, `install`, `uninstall`, `update`, and `remote-ls`)
+* `flatpak` (for `list`, `run`, `install`, `uninstall`, `update`, `remote-ls`, `info`, `override`, `remotes`, and `remote-add`)
 * Optional desktop cache refresh tools on uninstall (`update-desktop-database`, `kbuildsycoca6`, `kbuildsycoca5`)
-* When running inside a Flatpak sandbox (`FLATPAK_ID` / `/.flatpak-info`), host commands are routed automatically via `flatpak-spawn --host` (requiring `--talk-name=org.freedesktop.Flatpak` in the Flatpak manifest).
+* When running inside a Flatpak sandbox (`FLATPAK_ID` / `/.flatpak-info`), host commands are routed automatically via `flatpak-spawn --host` (requiring `--talk-name=org.freedesktop.Flatpak` in the Flatpak manifest). See [flatpak/README.md](flatpak/README.md) for local sandbox testing and Flathub packaging instructions.
 
 ## Disclaimer
 

@@ -470,7 +470,14 @@ class _MyHomePageState extends State<MyHomePage> with WindowListener {
   void _showDetails(FlatpakApp app) {
     showDialog(
       context: context,
-      builder: (context) => InstalledAppDetailsDialog(app: app, settings: _state.settings),
+      builder: (context) => InstalledAppDetailsDialog(
+        app: app,
+        settings: _state.settings,
+        loadPermissions: () => _state.getAppPermissionsState(app.application, installation: app.installation),
+        applyPermissionOverrides: (args) => _state.applyPermissionOverrides(app.application, args),
+        resetPermissionOverrides: () => _state.resetPermissionOverrides(app.application),
+        onPermissionsUpdated: (updated) => _state.updateInstalledAppPermissionsSummary(app.application, updated),
+      ),
     );
   }
 

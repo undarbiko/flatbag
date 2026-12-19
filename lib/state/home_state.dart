@@ -5,6 +5,7 @@ import '../models/background_task.dart';
 import 'package:flutter/material.dart';
 import 'package:window_manager/window_manager.dart';
 import '../models/flatpak_app.dart';
+import '../models/flatpak_permissions.dart';
 import '../models/flatpak_remote_app.dart';
 import '../utils/app_logger.dart';
 import '../models/app_settings.dart';
@@ -480,6 +481,39 @@ class HomeState extends ChangeNotifier {
 
   Future<int> executeAppCommand(String appId) {
     return _flatpakService.executeAppCommand(appId);
+  }
+
+  /// Loads base metadata and user overrides for [appId].
+  Future<FlatpakPermissionsState> getAppPermissionsState(String appId, {String? installation}) {
+    return _flatpakService.getAppPermissionsState(appId, installation: installation);
+  }
+
+  /// Applies incremental user permission overrides for [appId]. Returns null on success, or an error message.
+  Future<String?> applyPermissionOverrides(String appId, List<String> overrideArgs) {
+    return _flatpakService.applyPermissionOverrides(appId, overrideArgs);
+  }
+
+  /// Resets all user permission overrides for [appId]. Returns null on success, or an error message.
+  Future<String?> resetPermissionOverrides(String appId) {
+    return _flatpakService.resetPermissionOverrides(appId);
+  }
+
+  /// Updates the cached summary permission labels for matching installed app entries after an edit or reset.
+  void updateInstalledAppPermissionsSummary(String appId, List<String> permissions) {
+    bool changed = false;
+    flatpakInstalledApps = [
+      for (final app in flatpakInstalledApps)
+        if (app.application == appId)
+          (() {
+            changed = true;
+            return app.copyWith(permissions: permissions);
+          })()
+        else
+          app,
+    ];
+    if (changed) {
+      notifyListeners();
+    }
   }
 
   /// Dismisses the offline catalog banner for the current session until the next failed refresh.

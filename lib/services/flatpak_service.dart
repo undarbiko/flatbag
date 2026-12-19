@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import '../models/flatpak_app.dart';
+import '../models/flatpak_permissions.dart';
 import '../utils/app_logger.dart';
 import 'host_command_runner.dart';
 
@@ -177,6 +178,98 @@ class FlatpakService {
       AppLogger().addMessage('Failed to execute run command: $e');
     }
     return exitCode;
+  }
+
+  /// Loads base metadata and active user overrides for [appId] so the permissions editor
+  /// can display app defaults, active effective permissions, and overridden indicators.
+  Future<FlatpakPermissionsState> getAppPermissionsState(String appId, {String? installation}) async {
+    String? scopeFlag;
+    if (installation != null) {
+      final lower = installation.toLowerCase();
+      if (lower.startsWith('system')) {
+        scopeFlag = '--system';
+      } else if (lower.startsWith('user')) {
+        scopeFlag = '--user';
+      }
+    }
+
+    final results = await Future.wait([
+      _commandRunner.run('flatpak', ['info', ?scopeFlag, '--show-metadata', appId]),
+      _commandRunner.run('flatpak', ['override', '--user', '--show', appId]),
+    ]);
+
+    final infoResult = results[0];
+    final overrideResult = results[1];
+
+    String? baseMetadata;
+    if (infoResult.exitCode == 0) {
+      baseMetadata = infoResult.stdout as String;
+    } else {
+      // Fallback to reading host metadata directly when available.
+      for (final root in resolveFlatpakRoots(installation: installation)) {
+        try {
+          final file = File('$root/app/$appId/current/active/metadata');
+          if (file.existsSync()) {
+            baseMetadata = file.readAsStringSync();
+            break;
+          }
+        } catch (_) {}
+      }
+    }
+
+    if (baseMetadata == null) {
+      final stderrText = (infoResult.stderr as String?)?.trim() ?? '';
+      final reason = stderrText.isNotEmpty ? stderrText : 'flatpak info exited with code ${infoResult.exitCode}';
+      AppLogger().addMessage('Failed to load permissions metadata for $appId: $reason');
+      throw Exception('Unable to read permissions for $appId: $reason');
+    }
+
+    final String userOverrides = overrideResult.exitCode == 0 ? (overrideResult.stdout as String) : '';
+    return FlatpakPermissionsState.fromIni(
+      baseMetadataIni: baseMetadata,
+      userOverridesIni: userOverrides,
+    );
+  }
+
+  /// Applies incremental user-scope permission overrides (`flatpak override --user ... <appId>`).
+  /// Returns null on success, or an error message on failure.
+  Future<String?> applyPermissionOverrides(String appId, List<String> overrideArgs) async {
+    if (overrideArgs.isEmpty) return null;
+    try {
+      final result = await _commandRunner.run('flatpak', ['override', '--user', ...overrideArgs, appId]);
+      if (result.exitCode == 0) {
+        AppLogger().addMessage('Updated sandbox permissions for $appId (${overrideArgs.join(' ')})');
+        return null;
+      }
+      final stderrText = (result.stderr as String?)?.trim() ?? '';
+      final msg = stderrText.isNotEmpty ? stderrText : 'flatpak override exited with code ${result.exitCode}';
+      AppLogger().addMessage('Failed to update permissions for $appId: $msg');
+      return msg;
+    } catch (e) {
+      final msg = 'Failed to run flatpak override: $e';
+      AppLogger().addMessage(msg);
+      return msg;
+    }
+  }
+
+  /// Resets all user-scope permission overrides for [appId] (`flatpak override --user --reset <appId>`).
+  /// Returns null on success, or an error message on failure.
+  Future<String?> resetPermissionOverrides(String appId) async {
+    try {
+      final result = await _commandRunner.run('flatpak', ['override', '--user', '--reset', appId]);
+      if (result.exitCode == 0) {
+        AppLogger().addMessage('Reset sandbox permission overrides for $appId');
+        return null;
+      }
+      final stderrText = (result.stderr as String?)?.trim() ?? '';
+      final msg = stderrText.isNotEmpty ? stderrText : 'flatpak override --reset exited with code ${result.exitCode}';
+      AppLogger().addMessage('Failed to reset permissions for $appId: $msg');
+      return msg;
+    } catch (e) {
+      final msg = 'Failed to run flatpak override --reset: $e';
+      AppLogger().addMessage(msg);
+      return msg;
+    }
   }
 
   /// Executes the flatpak uninstall command with optional flags.
