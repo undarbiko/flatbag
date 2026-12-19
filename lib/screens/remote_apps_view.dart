@@ -1,5 +1,8 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import '../components/app_scrollbar.dart';
+import '../components/dual_scroll_grid_viewport.dart';
 import '../main.dart'; // Import to access SemanticColors
 import '../models/flatpak_remote_app.dart';
 import '../state/home_state.dart';
@@ -15,33 +18,151 @@ class RemoteAppsView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (state.remoteApps.isEmpty && state.isLoading) {
-      return const Center(child: CircularProgressIndicator());
+      return AppScrollbar(
+        controller: state.scrollController,
+        child: const Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    if (state.remoteApps.isEmpty) {
+      return AppScrollbar(
+        controller: state.scrollController,
+        child: Center(
+          key: const Key('remote_apps_offline_state'),
+          child: Padding(
+            padding: const EdgeInsets.all(24.0),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(Icons.cloud_off, size: 48, color: Colors.grey),
+                const SizedBox(height: 16),
+                const Text('Unable to load Flathub catalog', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 8),
+                Text(
+                  state.remoteAppsError ?? 'Flathub could not be reached. Check your internet connection and try again.',
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 16),
+                ElevatedButton.icon(
+                  onPressed: () => state.runBackgroundUpdate(force: true),
+                  icon: const Icon(Icons.refresh, size: 18),
+                  label: const Text('Retry'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
     }
 
     final apps = state.filteredRemoteApps;
 
     if (apps.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.search_off, size: 48, color: Colors.grey),
-            const SizedBox(height: 16),
-            Text('No apps found matching "${state.searchQuery}"'),
-          ],
+      return AppScrollbar(
+        controller: state.scrollController,
+        child: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(Icons.search_off, size: 48, color: Colors.grey),
+              const SizedBox(height: 16),
+              Text(
+                state.searchQuery.isNotEmpty
+                    ? 'No apps found matching "${state.searchQuery}"'
+                    : 'No apps found in category "${state.selectedCategory}"',
+              ),
+            ],
+          ),
         ),
       );
     }
 
+    final Widget contentView;
     if (state.appsViewType == 2) {
-      return _RemoteIconsView(state: state, onAppMainAction: onAppMainAction);
+      contentView = _RemoteIconsView(state: state, onAppMainAction: onAppMainAction);
+    } else if (state.appsViewType == 1) {
+      contentView = _RemoteGridView(state: state, onAppMainAction: onAppMainAction);
+    } else {
+      contentView = AppScrollbar(
+        controller: state.scrollController,
+        child: _RemoteListView(state: state, onAppMainAction: onAppMainAction),
+      );
     }
 
-    if (state.appsViewType == 1) {
-      return _RemoteGridView(state: state, onAppMainAction: onAppMainAction);
+    if (state.remoteAppsError != null && !state.remoteOfflineBannerDismissed) {
+      return Column(
+        children: [
+          _RemoteOfflineBanner(
+            message: state.remoteAppsError!,
+            onRetry: () => state.runBackgroundUpdate(force: true),
+            onDismiss: state.dismissRemoteOfflineBanner,
+          ),
+          Expanded(child: contentView),
+        ],
+      );
     }
 
-    return _RemoteListView(state: state, onAppMainAction: onAppMainAction);
+    return contentView;
+  }
+}
+
+/// Slim dismissible banner displayed above cached Flathub results when a refresh fails offline.
+class _RemoteOfflineBanner extends StatelessWidget {
+  final String message;
+  final VoidCallback onRetry;
+  final VoidCallback onDismiss;
+
+  const _RemoteOfflineBanner({
+    required this.message,
+    required this.onRetry,
+    required this.onDismiss,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final bgColor = theme.colorScheme.secondaryContainer.withValues(alpha: theme.brightness == Brightness.dark ? 0.55 : 0.7);
+    final fgColor = theme.colorScheme.onSecondaryContainer;
+
+    return Container(
+      key: const Key('remote_offline_banner'),
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 6.0),
+      decoration: BoxDecoration(
+        color: bgColor,
+        border: Border(bottom: BorderSide(color: theme.dividerColor, width: 1.0)),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.cloud_off, size: 16, color: fgColor),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'Offline: showing cached Flathub catalog. ($message)',
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 12, color: fgColor),
+            ),
+          ),
+          TextButton(
+            onPressed: onRetry,
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              minimumSize: const Size(0, 26),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            child: const Text('Retry', style: TextStyle(fontSize: 12)),
+          ),
+          IconButton(
+            key: const Key('remote_offline_banner_dismiss'),
+            icon: Icon(Icons.close, size: 16, color: fgColor),
+            tooltip: 'Dismiss',
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
+            onPressed: onDismiss,
+          ),
+        ],
+      ),
+    );
   }
 }
 
@@ -225,51 +346,62 @@ class _RemoteIconsView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textScale = MediaQuery.textScalerOf(context).scale(1);
-    final gridDelegate = SliverGridDelegateWithMaxCrossAxisExtent(
+    final groups = state.isCategorySortActive ? state.groupedRemoteApps : null;
+    final apps = state.filteredRemoteApps;
+    final int maxRowItemCount = groups != null
+        ? groups.fold(0, (maxCount, group) => math.max(maxCount, group.apps.length))
+        : apps.length;
+
+    return DualScrollGridViewport(
+      verticalController: state.scrollController,
+      minColumnsEnabled: state.settings.iconViewFixedColumnsEnabled,
+      minColumns: state.settings.iconViewFixedColumns,
+      maxRowItemCount: maxRowItemCount,
+      minItemWidth: 100 * textScale,
       maxCrossAxisExtent: 110 * textScale,
       childAspectRatio: 0.75,
       crossAxisSpacing: 12,
       mainAxisSpacing: 12,
-    );
-
-    if (state.isCategorySortActive) {
-      final groups = state.groupedRemoteApps;
-      return CustomScrollView(
-        controller: state.scrollController,
-        slivers: [
-          for (final group in groups) ...[
-            SliverToBoxAdapter(child: CategorySectionHeader(category: group.category, count: group.apps.length)),
-            SliverPadding(
-              padding: const EdgeInsets.symmetric(horizontal: 16.0),
-              sliver: SliverGrid.builder(
-                gridDelegate: gridDelegate,
-                itemCount: group.apps.length,
-                itemBuilder: (context, index) => _RemoteIconItem(
-                  state: state,
-                  app: group.apps[index],
-                  textScale: textScale,
-                  onAppMainAction: onAppMainAction,
+      horizontalPadding: 16.0,
+      builder: (context, gridDelegate) {
+        if (groups != null) {
+          return CustomScrollView(
+            controller: state.scrollController,
+            slivers: [
+              for (final group in groups) ...[
+                SliverToBoxAdapter(child: CategorySectionHeader(category: group.category, count: group.apps.length)),
+                SliverPadding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                  sliver: SliverGrid.builder(
+                    gridDelegate: gridDelegate,
+                    itemCount: group.apps.length,
+                    itemBuilder: (context, index) => _RemoteIconItem(
+                      state: state,
+                      app: group.apps[index],
+                      textScale: textScale,
+                      onAppMainAction: onAppMainAction,
+                    ),
+                  ),
                 ),
-              ),
-            ),
-          ],
-          const SliverToBoxAdapter(child: SizedBox(height: 16)),
-        ],
-      );
-    }
+              ],
+              const SliverToBoxAdapter(child: SizedBox(height: 16)),
+            ],
+          );
+        }
 
-    final apps = state.filteredRemoteApps;
-    return GridView.builder(
-      controller: state.scrollController,
-      padding: const EdgeInsets.all(16.0),
-      gridDelegate: gridDelegate,
-      itemCount: apps.length,
-      itemBuilder: (context, index) => _RemoteIconItem(
-        state: state,
-        app: apps[index],
-        textScale: textScale,
-        onAppMainAction: onAppMainAction,
-      ),
+        return GridView.builder(
+          controller: state.scrollController,
+          padding: const EdgeInsets.all(16.0),
+          gridDelegate: gridDelegate,
+          itemCount: apps.length,
+          itemBuilder: (context, index) => _RemoteIconItem(
+            state: state,
+            app: apps[index],
+            textScale: textScale,
+            onAppMainAction: onAppMainAction,
+          ),
+        );
+      },
     );
   }
 }
@@ -397,45 +529,56 @@ class _RemoteGridView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textScale = MediaQuery.textScalerOf(context).scale(1);
-    final gridDelegate = SliverGridDelegateWithMaxCrossAxisExtent(
+    final groups = state.isCategorySortActive ? state.groupedRemoteApps : null;
+    final apps = state.filteredRemoteApps;
+    final int maxRowItemCount = groups != null
+        ? groups.fold(0, (maxCount, group) => math.max(maxCount, group.apps.length))
+        : apps.length;
+
+    return DualScrollGridViewport(
+      verticalController: state.scrollController,
+      minColumnsEnabled: state.settings.gridViewFixedColumnsEnabled,
+      minColumns: state.settings.gridViewFixedColumns,
+      maxRowItemCount: maxRowItemCount,
+      minItemWidth: 250 * textScale,
       maxCrossAxisExtent: 300 * textScale,
       childAspectRatio: 3 / 2,
       crossAxisSpacing: 8,
       mainAxisSpacing: 8,
-    );
-
-    if (state.isCategorySortActive) {
-      final groups = state.groupedRemoteApps;
-      return CustomScrollView(
-        controller: state.scrollController,
-        slivers: [
-          for (final group in groups) ...[
-            SliverToBoxAdapter(child: CategorySectionHeader(category: group.category, count: group.apps.length)),
-            SliverPadding(
-              padding: const EdgeInsets.symmetric(horizontal: 16.0),
-              sliver: SliverGrid.builder(
-                gridDelegate: gridDelegate,
-                itemCount: group.apps.length,
-                itemBuilder: (context, index) => _RemoteGridCard(
-                  state: state,
-                  app: group.apps[index],
-                  onAppMainAction: onAppMainAction,
+      horizontalPadding: 16.0,
+      builder: (context, gridDelegate) {
+        if (groups != null) {
+          return CustomScrollView(
+            controller: state.scrollController,
+            slivers: [
+              for (final group in groups) ...[
+                SliverToBoxAdapter(child: CategorySectionHeader(category: group.category, count: group.apps.length)),
+                SliverPadding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                  sliver: SliverGrid.builder(
+                    gridDelegate: gridDelegate,
+                    itemCount: group.apps.length,
+                    itemBuilder: (context, index) => _RemoteGridCard(
+                      state: state,
+                      app: group.apps[index],
+                      onAppMainAction: onAppMainAction,
+                    ),
+                  ),
                 ),
-              ),
-            ),
-          ],
-          const SliverToBoxAdapter(child: SizedBox(height: 16)),
-        ],
-      );
-    }
+              ],
+              const SliverToBoxAdapter(child: SizedBox(height: 16)),
+            ],
+          );
+        }
 
-    final apps = state.filteredRemoteApps;
-    return GridView.builder(
-      controller: state.scrollController,
-      padding: const EdgeInsets.all(16),
-      gridDelegate: gridDelegate,
-      itemCount: apps.length,
-      itemBuilder: (context, index) => _RemoteGridCard(state: state, app: apps[index], onAppMainAction: onAppMainAction),
+        return GridView.builder(
+          controller: state.scrollController,
+          padding: const EdgeInsets.all(16),
+          gridDelegate: gridDelegate,
+          itemCount: apps.length,
+          itemBuilder: (context, index) => _RemoteGridCard(state: state, app: apps[index], onAppMainAction: onAppMainAction),
+        );
+      },
     );
   }
 }

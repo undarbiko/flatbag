@@ -9,6 +9,11 @@ import '../utils/app_logger.dart';
 
 class FlathubService {
   static const String _baseUrl = 'https://flathub.org/api/v2';
+  static const Duration _requestTimeout = Duration(seconds: 20);
+  static const Duration _downloadTimeout = Duration(seconds: 30);
+
+  /// Populated when the most recent [getRemoteApps] call failed to reach Flathub.
+  String? lastRemoteError;
 
   /// Maps a Dart [Abi] to the corresponding Flathub/Flatpak architecture identifier.
   /// Defaults to `'x86_64'` if an unsupported ABI is encountered.
@@ -85,7 +90,7 @@ class FlathubService {
         try {
           final content = await cacheFile.readAsString();
           _inMemoryCache = json.decode(content);
-          return getAppDetails(appId); // Retry with populated cache
+          return await getAppDetails(appId); // Retry with populated cache
         } catch (_) {}
       }
     }
@@ -94,7 +99,7 @@ class FlathubService {
     if (appData == null) {
       try {
         final appStreamUrl = Uri.parse('$_baseUrl/appstream/$appId');
-        final response = await http.get(appStreamUrl);
+        final response = await http.get(appStreamUrl).timeout(_requestTimeout);
         if (response.statusCode == 200) {
           appData = json.decode(response.body) as Map<String, dynamic>;
         } else {
@@ -106,10 +111,10 @@ class FlathubService {
     }
 
     // Fetch summary data lazily if missing
-    if (appData != null && !appData.containsKey('is_free_license')) {
+    if (!appData.containsKey('is_free_license')) {
       try {
         final summaryUrl = Uri.parse('$_baseUrl/summary/$appId');
-        final summaryResponse = await http.get(summaryUrl);
+        final summaryResponse = await http.get(summaryUrl).timeout(_requestTimeout);
 
         if (summaryResponse.statusCode == 200) {
           final summaryData = json.decode(summaryResponse.body) as Map<String, dynamic>;
@@ -178,19 +183,28 @@ class FlathubService {
   /// 2. Validate cache freshness (trigger background refresh if stale).
   /// 3. Handle cache misses by fetching a fallback ID list and starting a background sync.
   Future<List<FlatpakRemoteApp>> getRemoteApps({bool forceRefresh = false}) async {
+    lastRemoteError = null;
     final String cachePath = _getCacheFilePath();
     final File cacheFile = File(cachePath);
+
+    Future<List<FlatpakRemoteApp>?> readRichCache() async {
+      if (!await cacheFile.exists()) return null;
+      final String content = await cacheFile.readAsString();
+      final List<dynamic> data = json.decode(content);
+      if (data.isNotEmpty && data.first is Map) {
+        _inMemoryCache = data;
+        return data.map((json) => FlatpakRemoteApp.fromJson(json)).toList();
+      }
+      return null;
+    }
 
     if (!forceRefresh && await cacheFile.exists()) {
       try {
         AppLogger().addMessage('Loading remote apps from cache: $cachePath');
-        final String content = await cacheFile.readAsString();
-        final List<dynamic> data = json.decode(content);
+        final cachedApps = await readRichCache();
 
         // Ensure cache is the rich data, not the old simple list of strings
-        if (data.isNotEmpty && data.first is Map) {
-          _inMemoryCache = data;
-
+        if (cachedApps != null) {
           // Check for arch mismatch or staleness AFTER loading, so UI is not blocked
           bool archMismatch = false;
           final metaFile = File('$cachePath.meta');
@@ -214,7 +228,7 @@ class FlathubService {
             fetchAndSaveRemoteAppsInBackground(); // No await, run silently
           }
 
-          return data.map((json) => FlatpakRemoteApp.fromJson(json)).toList();
+          return cachedApps;
         } else {
           // The cache is invalid (e.g., old string list), treat as a cache miss.
           AppLogger().addMessage('Cache file contains invalid data. Deleting and treating as cache miss.');
@@ -241,7 +255,7 @@ class FlathubService {
     // For the current session, fetch the simple list of IDs as a temporary measure.
     final url = Uri.parse('$_baseUrl/appstream');
     try {
-      final response = await http.get(url);
+      final response = await http.get(url).timeout(_requestTimeout);
       AppLogger().addMessage('Fallback fetch response code: ${response.statusCode}');
 
       if (response.statusCode == 200) {
@@ -265,12 +279,18 @@ class FlathubService {
               .toList();
         }
       }
-      // If fallback fails, return empty list.
-      return [];
+      lastRemoteError = 'Flathub returned HTTP ${response.statusCode}.';
     } catch (e) {
+      lastRemoteError = 'Unable to reach Flathub: $e';
       AppLogger().addMessage('Error fetching fallback remote apps: $e');
-      return [];
     }
+
+    // Preserve any existing local cache when force-refreshing offline instead of clearing the catalog.
+    try {
+      final cachedApps = await readRichCache();
+      if (cachedApps != null) return cachedApps;
+    } catch (_) {}
+    return [];
   }
 
   /// Fetches the list of all available Flathub apps in a background process
@@ -349,7 +369,7 @@ class FlathubService {
     bool shouldFetchAppStream = true;
 
     try {
-      final headResponse = await http.head(url);
+      final headResponse = await http.head(url).timeout(_requestTimeout);
       if (headResponse.statusCode == 200) {
         remoteLastModified = headResponse.headers['last-modified'];
         if (!forceRefresh &&
@@ -361,10 +381,12 @@ class FlathubService {
       }
     } catch (_) {}
 
+    bool appStreamSynced = !shouldFetchAppStream;
+
     if (shouldFetchAppStream) {
       try {
         sendPort.send('Fetching AppStream data from $url...');
-        final response = await http.get(url);
+        final response = await http.get(url).timeout(_downloadTimeout);
 
         if (response.statusCode == 200) {
           sendPort.send('Download complete. Decompressing and parsing XML...');
@@ -490,6 +512,7 @@ class FlathubService {
           }
           // Serialize the full list to the file
           await file.writeAsString(json.encode(appsData));
+          appStreamSynced = true;
 
           if (lastModified != null) {
             final int oldCount = localMetaData['appCount'] is int ? localMetaData['appCount'] : 0;
@@ -551,7 +574,9 @@ class FlathubService {
       sendPort.send('Failed to fetch EOL data: $e');
     }
 
-    sendPort.send('Successfully saved Flathub apps list.');
+    if (appStreamSynced) {
+      sendPort.send('Successfully saved Flathub apps list.');
+    }
     sendPort.send('DONE');
   }
 

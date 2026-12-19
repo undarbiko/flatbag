@@ -288,6 +288,104 @@ void main() {
     });
   });
 
+  group('Horizontal AppScrollbar and AppDualScrollbar behavior', () {
+    testWidgets('horizontal scrollbar arrows and thumb scroll content horizontally', (tester) async {
+      final controller = ScrollController();
+      addTearDown(controller.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              width: 300,
+              height: 120,
+              child: AppScrollbar(
+                axis: Axis.horizontal,
+                controller: controller,
+                config: const AppScrollbarConfig(showArrows: true, width: 16.0),
+                child: SingleChildScrollView(
+                  controller: controller,
+                  scrollDirection: Axis.horizontal,
+                  child: const SizedBox(width: 1200, height: 100),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(AppScrollbar.horizontalGutterKey), findsOneWidget);
+      expect(find.byKey(AppScrollbar.leftArrowKey), findsOneWidget);
+      expect(find.byKey(AppScrollbar.rightArrowKey), findsOneWidget);
+      expect(find.byKey(AppScrollbar.horizontalThumbKey), findsOneWidget);
+      expect(controller.offset, 0.0);
+
+      await tester.tap(find.byKey(AppScrollbar.rightArrowKey));
+      await tester.pumpAndSettle();
+      final afterArrow = controller.offset;
+      expect(afterArrow, greaterThan(0.0));
+
+      await tester.drag(find.byKey(AppScrollbar.horizontalThumbKey), const Offset(80, 0));
+      await tester.pumpAndSettle();
+      expect(controller.offset, greaterThan(afterArrow));
+
+      final beforeLeft = controller.offset;
+      await tester.tap(find.byKey(AppScrollbar.leftArrowKey));
+      await tester.pumpAndSettle();
+      expect(controller.offset, lessThan(beforeLeft));
+    });
+
+    testWidgets('AppDualScrollbar toggles horizontal gutter and corner junction', (tester) async {
+      final vController = ScrollController();
+      final hController = ScrollController();
+      addTearDown(vController.dispose);
+      addTearDown(hController.dispose);
+
+      Widget buildDual({required bool showHorizontal}) {
+        return MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              width: 300,
+              height: 200,
+              child: AppDualScrollbar(
+                verticalController: vController,
+                horizontalController: hController,
+                showHorizontal: showHorizontal,
+                config: const AppScrollbarConfig(showArrows: true, width: 16.0),
+                child: SingleChildScrollView(
+                  controller: hController,
+                  scrollDirection: Axis.horizontal,
+                  child: SizedBox(
+                    width: 800,
+                    child: ListView.builder(
+                      controller: vController,
+                      itemCount: 30,
+                      itemExtent: 40,
+                      itemBuilder: (context, index) => Text('Row $index'),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      }
+
+      await tester.pumpWidget(buildDual(showHorizontal: true));
+      await tester.pumpAndSettle();
+      expect(find.byKey(AppScrollbar.verticalGutterKey), findsOneWidget);
+      expect(find.byKey(AppScrollbar.horizontalGutterKey), findsOneWidget);
+      expect(find.byKey(AppDualScrollbar.cornerKey), findsOneWidget);
+
+      await tester.pumpWidget(buildDual(showHorizontal: false));
+      await tester.pumpAndSettle();
+      expect(find.byKey(AppScrollbar.verticalGutterKey), findsOneWidget);
+      expect(find.byKey(AppScrollbar.horizontalGutterKey), findsNothing);
+      expect(find.byKey(AppDualScrollbar.cornerKey), findsNothing);
+    });
+  });
+
   group('Search/sort toolbars bottom border', () {
     testWidgets('Installed, Remote, and Updates toolbars render a 1px bottom border', (tester) async {
       final state = HomeState();

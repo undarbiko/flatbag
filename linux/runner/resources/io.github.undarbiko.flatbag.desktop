@@ -1,7 +1,10 @@
 [Desktop Entry]
 Name=FlatBag
-Comment=A graphical interface for managing Flatpak applications on Linux.
+Comment=Manage Flatpak applications on Linux
 Exec=flatbag
 Icon=io.github.undarbiko.flatbag
 Type=Application
-Categories=System;Utility;
+Terminal=false
+Categories=System;PackageManager;
+Keywords=flatpak;flathub;packages;apps;software;manager;
+StartupWMClass=io.github.undarbiko.flatbag

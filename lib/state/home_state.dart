@@ -40,6 +40,11 @@ class HomeState extends ChangeNotifier {
   }
 
   String? statusTextOverride;
+  String? installedAppsError;
+  String? remoteAppsError;
+  bool remoteOfflineBannerDismissed = false;
+  String? updatesError;
+  FlathubRemoteAvailability? flathubRemoteAvailability;
 
   // --- Controllers ---
   final ScrollController scrollController = ScrollController();
@@ -53,11 +58,13 @@ class HomeState extends ChangeNotifier {
   final AppLogger appLogger = AppLogger();
 
   // --- Flathub Integration ---
-  final FlathubService _flathubService = FlathubService();
+  final FlathubService _flathubService;
   final Map<String, Map<String, dynamic>> _flathubDetailsCache = {};
   final FlatpakService _flatpakService;
 
-  HomeState({FlatpakService? flatpakService}) : _flatpakService = flatpakService ?? FlatpakService();
+  HomeState({FlatpakService? flatpakService, FlathubService? flathubService})
+    : _flatpakService = flatpakService ?? FlatpakService(),
+      _flathubService = flathubService ?? FlathubService();
 
   // --- Background Task State ---
   List<BackgroundTask> taskQueue = [];
@@ -271,11 +278,15 @@ class HomeState extends ChangeNotifier {
     int? defaultRemoteAppsView,
     bool? iconViewShowCategory,
     bool? iconViewShowVersion,
+    bool? iconViewFixedColumnsEnabled,
+    int? iconViewFixedColumns,
     bool? gridViewShowCategory,
     bool? gridViewShowVersion,
     bool? gridViewShowAppId,
     bool? gridViewShowSize,
     bool? gridViewShowDate,
+    bool? gridViewFixedColumnsEnabled,
+    int? gridViewFixedColumns,
     bool? listViewShowCategory,
     bool? listViewShowVersion,
     bool? listViewShowAppId,
@@ -324,11 +335,25 @@ class HomeState extends ChangeNotifier {
     if (defaultRemoteAppsView != null) draftSettings.defaultRemoteAppsView = defaultRemoteAppsView;
     if (iconViewShowCategory != null) draftSettings.iconViewShowCategory = iconViewShowCategory;
     if (iconViewShowVersion != null) draftSettings.iconViewShowVersion = iconViewShowVersion;
+    if (iconViewFixedColumnsEnabled != null) draftSettings.iconViewFixedColumnsEnabled = iconViewFixedColumnsEnabled;
+    if (iconViewFixedColumns != null) {
+      draftSettings.iconViewFixedColumns = iconViewFixedColumns.clamp(
+        AppSettings.minIconViewColumns,
+        AppSettings.maxIconViewColumns,
+      );
+    }
     if (gridViewShowCategory != null) draftSettings.gridViewShowCategory = gridViewShowCategory;
     if (gridViewShowVersion != null) draftSettings.gridViewShowVersion = gridViewShowVersion;
     if (gridViewShowAppId != null) draftSettings.gridViewShowAppId = gridViewShowAppId;
     if (gridViewShowSize != null) draftSettings.gridViewShowSize = gridViewShowSize;
     if (gridViewShowDate != null) draftSettings.gridViewShowDate = gridViewShowDate;
+    if (gridViewFixedColumnsEnabled != null) draftSettings.gridViewFixedColumnsEnabled = gridViewFixedColumnsEnabled;
+    if (gridViewFixedColumns != null) {
+      draftSettings.gridViewFixedColumns = gridViewFixedColumns.clamp(
+        AppSettings.minGridViewColumns,
+        AppSettings.maxGridViewColumns,
+      );
+    }
     if (listViewShowCategory != null) draftSettings.listViewShowCategory = listViewShowCategory;
     if (listViewShowVersion != null) draftSettings.listViewShowVersion = listViewShowVersion;
     if (listViewShowAppId != null) draftSettings.listViewShowAppId = listViewShowAppId;
@@ -397,9 +422,38 @@ class HomeState extends ChangeNotifier {
     return _flatpakService.executeAppCommand(appId);
   }
 
+  /// Dismisses the offline catalog banner for the current session until the next failed refresh.
+  void dismissRemoteOfflineBanner() {
+    remoteOfflineBannerDismissed = true;
+    notifyListeners();
+  }
+
+  /// Queries whether the `flathub` remote is configured in user and/or system scopes.
+  Future<FlathubRemoteAvailability> checkFlathubRemotes() async {
+    final availability = await _flatpakService.getFlathubRemoteAvailability();
+    flathubRemoteAvailability = availability;
+    notifyListeners();
+    return availability;
+  }
+
+  /// Adds the official Flathub remote in the selected scope and refreshes availability state.
+  Future<bool> addFlathubRemote({required bool isSystem}) async {
+    final scopeLabel = isSystem ? 'system' : 'user';
+    log('Adding official Flathub remote ($scopeLabel scope)...');
+    final exitCode = await _flatpakService.addFlathubRemote(isSystem: isSystem);
+    if (exitCode == 0) {
+      log('Successfully added Flathub remote ($scopeLabel scope).');
+      await checkFlathubRemotes();
+      return true;
+    }
+    log('Failed to add Flathub remote ($scopeLabel scope, exit code $exitCode).');
+    return false;
+  }
+
   // --- Application Logic ---
 
   Future<void> fetchFlatpakList() async {
+    installedAppsError = null;
     log('Fetching flatpak list...');
     try {
       final List<FlatpakApp> parsedApps = await _flatpakService.getInstalledApps();
@@ -412,10 +466,12 @@ class HomeState extends ChangeNotifier {
       } else {
         log('No flatpak apps found.');
         log('There are no flatpak apps to display.');
+        flatpakInstalledApps = [];
         isLoading = false;
       }
     } catch (e) {
       log('Failed to execute command: $e');
+      installedAppsError = 'Unable to load installed Flatpak applications. Ensure flatpak is installed and accessible.';
       isLoading = false;
     }
     notifyListeners();
@@ -425,6 +481,7 @@ class HomeState extends ChangeNotifier {
     if (isCheckingUpdates) return;
 
     isCheckingUpdates = true;
+    updatesError = null;
     notifyListeners();
     log('Checking for updates...');
 
@@ -461,6 +518,7 @@ class HomeState extends ChangeNotifier {
       }
     } catch (e) {
       log('Error checking updates: $e');
+      updatesError = 'Unable to check for updates. Check your internet connection and configured Flatpak remotes.';
     }
 
     isCheckingUpdates = false;
@@ -470,15 +528,26 @@ class HomeState extends ChangeNotifier {
   Future<void> fetchRemoteApps({bool force = false, bool forceSizes = false}) async {
     if (remoteApps.isNotEmpty && !force) return; // Don't refetch if we already have them
 
+    remoteAppsError = null;
+    remoteOfflineBannerDismissed = false;
     log('Fetching remote apps from Flathub...');
     try {
       final apps = await _flathubService.getRemoteApps(forceRefresh: force);
-      remoteApps = apps;
-      log('Successfully loaded ${apps.length} remote applications.');
-      _updateRemoteAppsInstalledStatus();
-      fetchRemoteSizes(force: force || forceSizes);
+      if (apps.isNotEmpty) {
+        remoteApps = apps;
+        log('Successfully loaded ${apps.length} remote applications.');
+        _updateRemoteAppsInstalledStatus();
+        fetchRemoteSizes(force: force || forceSizes);
+      }
+      if (_flathubService.lastRemoteError != null) {
+        remoteAppsError = 'Unable to reach Flathub. Check your internet connection and try again.';
+        log(_flathubService.lastRemoteError!);
+      } else if (apps.isEmpty && remoteApps.isEmpty) {
+        remoteAppsError = 'Unable to reach Flathub. Check your internet connection and try again.';
+      }
     } catch (e) {
       log('Failed to fetch remote apps: $e');
+      remoteAppsError = 'Unable to reach Flathub. Check your internet connection and try again.';
     }
     isLoading = false;
     notifyListeners();
@@ -495,12 +564,17 @@ class HomeState extends ChangeNotifier {
           appCountChanged = true;
         }
         if (msg == 'Successfully saved Flathub apps list.') {
-          // The background worker finished. Reload to show icons and details immediately.
-          // We clear the current list to ensure fetchRemoteApps doesn't skip the update,
-          // but we pass force: false so the service loads from the disk cache we just created.
+          // The background worker finished. Reload from the newly saved disk cache.
+          remoteAppsError = null;
+          remoteOfflineBannerDismissed = false;
           remoteApps = [];
           fetchRemoteApps(force: false, forceSizes: force || appCountChanged);
-        } else if (msg == 'DONE' || msg.startsWith('Error:')) {
+        } else if (msg.startsWith('Error:')) {
+          remoteAppsError = 'Unable to refresh the Flathub catalog. You may be offline.';
+          remoteOfflineBannerDismissed = false;
+          if (isLoading) setLoading(false);
+          notifyListeners();
+        } else if (msg == 'DONE') {
           if (isLoading) setLoading(false);
         }
       },
@@ -561,38 +635,10 @@ class HomeState extends ChangeNotifier {
 
     log('Fetching remote app sizes...');
     try {
-      final results = await Future.wait([
-        Process.run('flatpak', ['remote-ls', '--system', '--columns=application,download-size', 'flathub']),
-        Process.run('flatpak', ['remote-ls', '--user', '--columns=application,download-size', 'flathub']),
-      ]);
-
-      final systemResult = results[0];
-      final userResult = results[1];
-
-      final Map<String, String> systemSizes = {};
-      final Map<String, String> userSizes = {};
-      final RegExp regex = RegExp(r'^(\S+)\s+(.+)$');
-
-      void parseOutput(String output, Map<String, String> map) {
-        for (var line in const LineSplitter().convert(output)) {
-          final match = regex.firstMatch(line.trim());
-          if (match != null) {
-            map[match.group(1)!] = match.group(2)!;
-          }
-        }
-      }
-
-      if (systemResult.exitCode == 0) {
-        parseOutput(systemResult.stdout as String, systemSizes);
-      }
-
-      if (userResult.exitCode == 0) {
-        parseOutput(userResult.stdout as String, userSizes);
-      }
+      final sizesByAppId = await _flatpakService.getRemoteDownloadSizes();
 
       remoteApps = remoteApps.map((app) {
-        // Prefer system size, fallback to user size, else 'N/A'
-        final size = systemSizes[app.flatpakAppId] ?? userSizes[app.flatpakAppId] ?? 'N/A';
+        final size = sizesByAppId[app.flatpakAppId] ?? 'N/A';
         return app.copyWith(size: size);
       }).toList();
 

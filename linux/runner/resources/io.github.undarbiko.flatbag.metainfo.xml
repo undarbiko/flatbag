@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.undarbiko.flatbag</id>
+  <name>FlatBag</name>
+  <summary>Manage Flatpak applications on Linux</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <developer id="io.github.undarbiko">
+    <name>Alexey Nechay</name>
+  </developer>
+
+  <description>
+    <p>
+      FlatBag is a fast desktop graphical interface for managing Flatpak applications on Linux,
+      powered by Flathub AppStream metadata.
+    </p>
+    <ul>
+      <li>Browse, filter, sort, and search installed applications and Flathub catalog packages in List, Grid Cards, or Icons views.</li>
+      <li>Install, update, and uninstall Flatpak applications across both user and system scopes.</li>
+      <li>Inspect detailed application metadata, sandbox permissions, release notes, and screenshots.</li>
+      <li>Queue multiple installations, updates, and removals in the built-in background process manager.</li>
+      <li>Customize light/dark themes, accent colors, font scaling, desktop scrollbars, and grid layout density.</li>
+    </ul>
+  </description>
+
+  <launchable type="desktop-id">io.github.undarbiko.flatbag.desktop</launchable>
+
+  <url type="homepage">https://github.com/undarbiko/flatbag</url>
+  <url type="bugtracker">https://github.com/undarbiko/flatbag/issues</url>
+  <url type="vcs-browser">https://github.com/undarbiko/flatbag</url>
+
+  <branding>
+    <color type="primary" scheme_preference="light">#9BA2FF</color>
+    <color type="primary" scheme_preference="dark">#4E55B8</color>
+  </branding>
+
+  <screenshots>
+    <screenshot type="default">
+      <caption>Installed applications in Icons view</caption>
+      <image type="source" width="1109" height="647">https://raw.githubusercontent.com/undarbiko/flatbag/main/screenshots/flatbag_installed_apps_icons_view.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Flathub remote applications in Grid Cards view</caption>
+      <image type="source" width="1109" height="647">https://raw.githubusercontent.com/undarbiko/flatbag/main/screenshots/flatbag_remote_apps_grid_view.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Flathub remote applications in Dark mode Icons view</caption>
+      <image type="source" width="1109" height="649">https://raw.githubusercontent.com/undarbiko/flatbag/main/screenshots/flatbag_remote_apps_icons_view_dark.png</image>
+    </screenshot>
+  </screenshots>
+
+  <content_rating type="oars-1.1" />
+
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+  </supports>
+
+  <requires>
+    <display_length compare="ge">768</display_length>
+  </requires>
+
+  <categories>
+    <category>System</category>
+    <category>PackageManager</category>
+  </categories>
+
+  <releases>
+    <release version="1.1.1" date="2026-12-14">
+      <url type="details">https://github.com/undarbiko/flatbag/blob/main/CHANGELOG.md</url>
+      <description>
+        <ul>
+          <li>Added customizable desktop scrollbars with optional stepper arrows, adjustable width, handle styles, and track click modes.</li>
+          <li>Added zero-delay double-click main actions, Sort by Category section headers, and subtle highlights for already-installed Flathub apps.</li>
+          <li>Added uninstall.sh cleanup script, build-time version/build metadata, and dark-mode toolbar contrast fixes.</li>
+        </ul>
+      </description>
+    </release>
+    <release version="1.0.0" date="2026-03-28">
+      <url type="details">https://github.com/undarbiko/flatbag/blob/main/CHANGELOG.md</url>
+      <description>
+        <p>Initial Linux desktop release for browsing, installing, updating, and uninstalling Flatpak applications.</p>
+      </description>
+    </release>
+  </releases>
+</component>

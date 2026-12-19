@@ -18,6 +18,31 @@ class UpdatesView extends StatelessWidget {
       );
     }
 
+    if (state.updatesError != null && state.flatpakUpdates.isEmpty) {
+      return Center(
+        key: const Key('updates_error_state'),
+        child: Padding(
+          padding: const EdgeInsets.all(24.0),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(Icons.cloud_off, size: 56, color: Colors.orange),
+              const SizedBox(height: 16),
+              const Text('Unable to check for updates', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 8),
+              Text(state.updatesError!, textAlign: TextAlign.center),
+              const SizedBox(height: 16),
+              ElevatedButton.icon(
+                onPressed: state.fetchUpdates,
+                icon: const Icon(Icons.refresh, size: 18),
+                label: const Text('Try Again'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     if (state.flatpakUpdates.isEmpty) {
       return Center(
         child: Column(

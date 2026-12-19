@@ -1,0 +1,39 @@
+# Local sandbox testing manifest for FlatBag.
+# Packages the precompiled Flutter Linux release bundle so you can quickly test FlatBag inside
+# the exact Flathub sandbox permissions on x86_64 or aarch64.
+# NOTE: Do NOT submit this file to Flathub; use io.github.undarbiko.flatbag.yml with flatpak-flutter.
+id: io.github.undarbiko.flatbag
+runtime: org.gnome.Platform
+runtime-version: '50'
+sdk: org.gnome.Sdk
+command: flatbag
+
+finish-args:
+  - --share=ipc
+  - --socket=fallback-x11
+  - --socket=wayland
+  - --device=dri
+  - --share=network
+  - --talk-name=org.freedesktop.Flatpak
+  - --filesystem=/var/lib/flatpak:ro
+  - --filesystem=xdg-data/flatpak:ro
+
+modules:
+  - name: flatbag
+    buildsystem: simple
+    build-commands:
+      - install -d /app/flatbag /app/bin /app/share
+      - cp -r bundle/flatbag bundle/data bundle/lib /app/flatbag/
+      - ln -s /app/flatbag/flatbag /app/bin/flatbag
+      - cp -r bundle/share/* /app/share/
+    sources:
+      - type: dir
+        path: ../build/linux/x64/release/bundle
+        dest: bundle
+        only-arches:
+          - x86_64
+      - type: dir
+        path: ../build/linux/arm64/release/bundle
+        dest: bundle
+        only-arches:
+          - aarch64
