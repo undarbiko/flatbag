@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../components/app_dropdown.dart';
 import '../models/app_settings.dart';
 import '../state/home_state.dart';
+import '../utils/app_research_launcher.dart';
 
 /// The main view for configuring application preferences, layout defaults, and appearance.
 class SettingsView extends StatelessWidget {
@@ -83,6 +84,66 @@ class SettingsView extends StatelessWidget {
                     AppDropdownOption(value: 2, label: 'Icons'),
                   ],
                   onChanged: (value) => state.updateDraftSettings(defaultRemoteAppsView: value),
+                ),
+              ],
+            ),
+            sectionDivider,
+
+            // --- AI / Web Research Settings ---
+            _SettingsSection(
+              title: 'AI / Web Research',
+              children: [
+                _SettingsCheckboxRow(
+                  key: const Key('settings_show_web_search_toggle'),
+                  title: 'Show Web Search Button',
+                  subtitle: 'Display the AI / web search button in Remote and Installed App Details dialogs.',
+                  value: state.draftSettings.showWebSearch,
+                  onChanged: (value) => state.updateDraftSettings(showWebSearch: value),
+                ),
+                _SettingsDropdownRow<String>(
+                  dropdownKey: const Key('settings_ai_search_provider_dropdown'),
+                  title: 'Default Research Provider',
+                  subtitle: 'Choose which service opens when clicking the research button in App Details.',
+                  enabled: state.draftSettings.showWebSearch,
+                  value: state.draftSettings.aiSearchProvider,
+                  items: [
+                    for (final provider in AiSearchProvider.values)
+                      AppDropdownOption<String>(value: provider.id, label: provider.displayName),
+                  ],
+                  onChanged: (value) => state.updateDraftSettings(aiSearchProvider: value),
+                ),
+                _SettingsTextFieldRow(
+                  fieldKey: const Key('settings_ai_search_custom_url_field'),
+                  title: 'Custom Provider URL',
+                  subtitle: 'Include {prompt} where the URL-encoded query goes, or omit {prompt} to copy the prompt and open the page.',
+                  hintText: 'https://duckduckgo.com/?q={prompt}',
+                  enabled: state.draftSettings.showWebSearch,
+                  value: state.draftSettings.aiSearchCustomUrl,
+                  errorText: state.draftSettings.showWebSearch &&
+                          (state.draftSettings.aiSearchProvider == AiSearchProvider.custom.id ||
+                              state.draftSettings.aiSearchCustomUrl.trim().isNotEmpty)
+                      ? AppResearchLauncher.validateCustomUrl(state.draftSettings.aiSearchCustomUrl)
+                      : null,
+                  onChanged: (value) => state.updateDraftSettings(aiSearchCustomUrl: value),
+                ),
+                _SettingsTextFieldRow(
+                  fieldKey: const Key('settings_ai_search_prompt_template_field'),
+                  title: 'Prompt Template',
+                  subtitle: 'Customize the prompt sent to the provider. Placeholders: {name}, {appId}, {summary}, {categories}.',
+                  hintText: AppSettings.defaultAiSearchPromptTemplate,
+                  enabled: state.draftSettings.showWebSearch,
+                  value: state.draftSettings.aiSearchPromptTemplate,
+                  minLines: 2,
+                  maxLines: 4,
+                  trailingAction: TextButton(
+                    key: const Key('settings_ai_search_prompt_reset_button'),
+                    onPressed: state.draftSettings.showWebSearch &&
+                            state.draftSettings.aiSearchPromptTemplate != AppSettings.defaultAiSearchPromptTemplate
+                        ? () => state.updateDraftSettings(aiSearchPromptTemplate: AppSettings.defaultAiSearchPromptTemplate)
+                        : null,
+                    child: const Text('Reset'),
+                  ),
+                  onChanged: (value) => state.updateDraftSettings(aiSearchPromptTemplate: value),
                 ),
               ],
             ),
@@ -539,6 +600,118 @@ class _SettingsSliderRow extends StatelessWidget {
               textAlign: TextAlign.end,
               style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: theme.colorScheme.onSurface),
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SettingsTextFieldRow extends StatefulWidget {
+  final Key? fieldKey;
+  final String title;
+  final String subtitle;
+  final String hintText;
+  final String value;
+  final String? errorText;
+  final int minLines;
+  final int maxLines;
+  final Widget? trailingAction;
+  final ValueChanged<String> onChanged;
+  final bool enabled;
+
+  const _SettingsTextFieldRow({
+    this.fieldKey,
+    required this.title,
+    required this.subtitle,
+    required this.hintText,
+    required this.value,
+    this.errorText,
+    this.minLines = 1,
+    this.maxLines = 1,
+    this.trailingAction,
+    required this.onChanged,
+    this.enabled = true,
+  });
+
+  @override
+  State<_SettingsTextFieldRow> createState() => _SettingsTextFieldRowState();
+}
+
+class _SettingsTextFieldRowState extends State<_SettingsTextFieldRow> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.value);
+  }
+
+  @override
+  void didUpdateWidget(covariant _SettingsTextFieldRow oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.value != _controller.text) {
+      _controller.value = TextEditingValue(
+        text: widget.value,
+        selection: TextSelection.collapsed(offset: widget.value.length),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final titleColor = widget.enabled ? theme.colorScheme.onSurface : theme.colorScheme.onSurface.withValues(alpha: 0.45);
+    final subtitleColor = widget.enabled
+        ? theme.colorScheme.onSurfaceVariant
+        : theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.45);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 10.0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(widget.title, style: TextStyle(fontSize: 14, color: titleColor)),
+                    const SizedBox(height: 2),
+                    Text(widget.subtitle, style: TextStyle(fontSize: 12, color: subtitleColor)),
+                  ],
+                ),
+              ),
+              if (widget.trailingAction != null) ...[
+                const SizedBox(width: 12),
+                widget.trailingAction!,
+              ],
+            ],
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            key: widget.fieldKey,
+            controller: _controller,
+            enabled: widget.enabled,
+            minLines: widget.minLines,
+            maxLines: widget.maxLines,
+            style: const TextStyle(fontSize: 13.5),
+            decoration: InputDecoration(
+              isDense: true,
+              filled: true,
+              fillColor: theme.cardColor,
+              hintText: widget.hintText,
+              errorText: widget.errorText,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 10.0, vertical: 10.0),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(6.0)),
+            ),
+            onChanged: widget.onChanged,
           ),
         ],
       ),

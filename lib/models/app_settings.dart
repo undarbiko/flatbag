@@ -111,6 +111,26 @@ class AppSettings {
   static const int minGridViewColumns = 1;
   static const int maxGridViewColumns = 12;
   static const int defaultGridViewColumns = 3;
+  static const String defaultAiSearchProvider = 'google';
+  static const String defaultAiSearchCustomUrl = '';
+  static const String defaultAiSearchPromptTemplate =
+      'Are you familiar with the Linux Flatpak application "{name}" ({appId})? '
+      'What should I know before using it, and what are its main pros and cons?';
+  static const Set<String> validAiSearchProviders = {
+    'google',
+    'bing',
+    'perplexity',
+    'chatgpt',
+    'claude',
+    'custom',
+  };
+
+  static String normalizeAiSearchProvider(String? value) {
+    if (value != null && validAiSearchProviders.contains(value)) {
+      return value;
+    }
+    return defaultAiSearchProvider;
+  }
 
   bool persistWindowSize;
   bool autoCheckUpdates;
@@ -145,6 +165,10 @@ class AppSettings {
   bool listViewShowSize;
   bool listViewShowDate;
   bool listViewShowDescription;
+  bool showWebSearch;
+  String aiSearchProvider;
+  String aiSearchCustomUrl;
+  String aiSearchPromptTemplate;
   double? windowWidth;
   double? windowHeight;
 
@@ -182,6 +206,10 @@ class AppSettings {
     this.listViewShowSize = true,
     this.listViewShowDate = true,
     this.listViewShowDescription = true,
+    this.showWebSearch = true,
+    this.aiSearchProvider = defaultAiSearchProvider,
+    this.aiSearchCustomUrl = defaultAiSearchCustomUrl,
+    this.aiSearchPromptTemplate = defaultAiSearchPromptTemplate,
     this.windowWidth,
     this.windowHeight,
   });
@@ -220,6 +248,10 @@ class AppSettings {
     'listViewShowSize': listViewShowSize,
     'listViewShowDate': listViewShowDate,
     'listViewShowDescription': listViewShowDescription,
+    'showWebSearch': showWebSearch,
+    'aiSearchProvider': aiSearchProvider,
+    'aiSearchCustomUrl': aiSearchCustomUrl,
+    'aiSearchPromptTemplate': aiSearchPromptTemplate,
     'windowWidth': windowWidth,
     'windowHeight': windowHeight,
   };
@@ -266,6 +298,10 @@ class AppSettings {
       listViewShowSize: json['listViewShowSize'] ?? true,
       listViewShowDate: json['listViewShowDate'] ?? true,
       listViewShowDescription: json['listViewShowDescription'] ?? true,
+      showWebSearch: json['showWebSearch'] ?? true,
+      aiSearchProvider: normalizeAiSearchProvider(json['aiSearchProvider']?.toString()),
+      aiSearchCustomUrl: json['aiSearchCustomUrl']?.toString() ?? defaultAiSearchCustomUrl,
+      aiSearchPromptTemplate: json['aiSearchPromptTemplate']?.toString() ?? defaultAiSearchPromptTemplate,
       windowWidth: json['windowWidth']?.toDouble(),
       windowHeight: json['windowHeight']?.toDouble(),
     );

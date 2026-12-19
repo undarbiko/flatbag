@@ -1,14 +1,26 @@
 import 'package:flutter/material.dart';
 import '../components/app_scrollbar.dart';
+import '../components/research_app_button.dart';
+import '../models/app_settings.dart';
 import '../models/flatpak_app.dart';
+import '../utils/app_research_launcher.dart';
 import 'app_icon.dart';
 import 'custom_action_button.dart';
 
 /// A dialog displaying comprehensive technical details and metadata for an installed Flatpak application.
 class InstalledAppDetailsDialog extends StatefulWidget {
   final FlatpakApp app;
+  final AppSettings? settings;
+  final ExternalUrlLauncher? urlLauncher;
+  final PromptClipboardWriter? clipboardWriter;
 
-  const InstalledAppDetailsDialog({super.key, required this.app});
+  const InstalledAppDetailsDialog({
+    super.key,
+    required this.app,
+    this.settings,
+    this.urlLauncher,
+    this.clipboardWriter,
+  });
 
   @override
   State<InstalledAppDetailsDialog> createState() => _InstalledAppDetailsDialogState();
@@ -119,18 +131,35 @@ class _InstalledAppDetailsDialogState extends State<InstalledAppDetailsDialog> {
             ),
             // --- Footer ---
             Padding(
-              padding: const EdgeInsets.only(right: 16.0, bottom: 16.0, top: 8.0),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  CustomActionButton(
-                    icon: Icons.exit_to_app,
-                    label: 'Close',
-                    color: Theme.of(context).brightness == Brightness.dark ? Colors.grey[800]! : Colors.grey[300]!,
-                    textColor: Theme.of(context).colorScheme.onSurface,
-                    onPressed: () => Navigator.pop(context),
-                  ),
-                ],
+              padding: const EdgeInsets.only(left: 16.0, right: 16.0, bottom: 16.0, top: 8.0),
+              child: Builder(
+                builder: (context) {
+                  final activeSettings = widget.settings ?? AppSettings();
+                  return Row(
+                    mainAxisAlignment: activeSettings.showWebSearch ? MainAxisAlignment.spaceBetween : MainAxisAlignment.end,
+                    children: [
+                      if (activeSettings.showWebSearch)
+                        ResearchAppButton(
+                          target: AppResearchTarget(
+                            name: app.name,
+                            appId: app.application,
+                            summary: app.description,
+                            categories: app.categories,
+                          ),
+                          settings: activeSettings,
+                          urlLauncher: widget.urlLauncher,
+                          clipboardWriter: widget.clipboardWriter,
+                        ),
+                      CustomActionButton(
+                        icon: Icons.exit_to_app,
+                        label: 'Close',
+                        color: Theme.of(context).brightness == Brightness.dark ? Colors.grey[800]! : Colors.grey[300]!,
+                        textColor: Theme.of(context).colorScheme.onSurface,
+                        onPressed: () => Navigator.pop(context),
+                      ),
+                    ],
+                  );
+                },
               ),
             ),
           ],

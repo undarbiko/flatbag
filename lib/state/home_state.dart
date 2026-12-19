@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import '../models/background_task.dart';
@@ -74,9 +75,48 @@ class HomeState extends ChangeNotifier {
   bool _isProcessingQueue = false;
   String? selectedTaskId;
 
+  // --- Launching App Indicator State ---
+  static const Duration defaultLaunchIndicatorDuration = Duration(seconds: 3);
+  final Map<String, Timer> _launchingAppTimers = {};
+
+  Set<String> get launchingAppIds => Set<String>.unmodifiable(_launchingAppTimers.keys);
+  bool get hasLaunchingApps => _launchingAppTimers.isNotEmpty;
+  bool isAppLaunching(String appId) => _launchingAppTimers.containsKey(appId);
+
+  /// Marks [appId] as launching for up to [duration] (default 3 seconds).
+  /// Returns `false` if [appId] is already marked as launching (preventing duplicate launches).
+  bool markAppLaunching(String appId, {Duration duration = defaultLaunchIndicatorDuration}) {
+    if (_launchingAppTimers.containsKey(appId)) return false;
+    _launchingAppTimers[appId] = Timer(duration, () => clearAppLaunching(appId));
+    notifyListeners();
+    return true;
+  }
+
+  /// Clears the launching indicator for [appId] and cancels its fallback timer.
+  void clearAppLaunching(String appId) {
+    final timer = _launchingAppTimers.remove(appId);
+    if (timer == null) return;
+    timer.cancel();
+    notifyListeners();
+  }
+
+  /// Clears all active launching indicators (e.g. when the FlatBag window loses focus to a launched app).
+  void clearAllLaunchingApps() {
+    if (_launchingAppTimers.isEmpty) return;
+    for (final timer in _launchingAppTimers.values) {
+      timer.cancel();
+    }
+    _launchingAppTimers.clear();
+    notifyListeners();
+  }
+
   @override
   // --- Lifecycle Methods ---
   void dispose() {
+    for (final timer in _launchingAppTimers.values) {
+      timer.cancel();
+    }
+    _launchingAppTimers.clear();
     scrollController.dispose();
     searchController.dispose();
     scrollToSelectedRequest.dispose();
@@ -302,6 +342,10 @@ class HomeState extends ChangeNotifier {
     bool? listViewShowSize,
     bool? listViewShowDate,
     bool? listViewShowDescription,
+    bool? showWebSearch,
+    String? aiSearchProvider,
+    String? aiSearchCustomUrl,
+    String? aiSearchPromptTemplate,
   }) {
     if (persistWindowSize != null) draftSettings.persistWindowSize = persistWindowSize;
     if (autoCheckUpdates != null) draftSettings.autoCheckUpdates = autoCheckUpdates;
@@ -370,6 +414,12 @@ class HomeState extends ChangeNotifier {
     if (listViewShowSize != null) draftSettings.listViewShowSize = listViewShowSize;
     if (listViewShowDate != null) draftSettings.listViewShowDate = listViewShowDate;
     if (listViewShowDescription != null) draftSettings.listViewShowDescription = listViewShowDescription;
+    if (showWebSearch != null) draftSettings.showWebSearch = showWebSearch;
+    if (aiSearchProvider != null) {
+      draftSettings.aiSearchProvider = AppSettings.normalizeAiSearchProvider(aiSearchProvider);
+    }
+    if (aiSearchCustomUrl != null) draftSettings.aiSearchCustomUrl = aiSearchCustomUrl;
+    if (aiSearchPromptTemplate != null) draftSettings.aiSearchPromptTemplate = aiSearchPromptTemplate;
     notifyListeners();
   }
 

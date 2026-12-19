@@ -36,11 +36,14 @@ class MyHomePage extends StatefulWidget {
   State<MyHomePage> createState() => _MyHomePageState();
 }
 
-class _MyHomePageState extends State<MyHomePage> {
+class _MyHomePageState extends State<MyHomePage> with WindowListener {
   final HomeState _state = HomeState();
+  ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? _launchSnackBarController;
 
   @override
   void dispose() {
+    windowManager.removeListener(this);
+    _launchSnackBarController = null;
     _state.dispose();
     super.dispose();
   }
@@ -48,12 +51,29 @@ class _MyHomePageState extends State<MyHomePage> {
   @override
   void initState() {
     super.initState();
+    windowManager.addListener(this);
     _state.fetchFlatpakList();
     _state.initSettings().then((_) {
       if (_state.settings.autoCheckUpdates) {
         _state.runBackgroundUpdate();
       }
     });
+  }
+
+  @override
+  void onWindowBlur() {
+    if (!_state.hasLaunchingApps) return;
+    _state.clearAllLaunchingApps();
+    _dismissLaunchSnackBar();
+  }
+
+  void _dismissLaunchSnackBar() {
+    final controller = _launchSnackBarController;
+    if (controller == null) return;
+    _launchSnackBarController = null;
+    if (mounted) {
+      controller.close();
+    }
   }
 
   @override
@@ -144,7 +164,9 @@ class _MyHomePageState extends State<MyHomePage> {
                           isVisible: _state.filteredApps.any((a) => a.uniqueId == selectedApp.uniqueId),
                         )
                       : null,
-                  onExecute: selectedApp != null ? () => _executeApp(selectedApp) : null,
+                  onExecute: (selectedApp != null && !_state.isAppLaunching(selectedApp.application))
+                      ? () => _executeApp(selectedApp)
+                      : null,
                   onDetails: selectedApp != null ? () => _showDetails(selectedApp) : null,
                   onUninstall: selectedApp != null ? () => _uninstallApp(selectedApp) : null,
                 ),
@@ -157,7 +179,9 @@ class _MyHomePageState extends State<MyHomePage> {
                         )
                       : null,
                   onInstall: selectedRemoteApp != null ? () => _installApp(selectedRemoteApp) : null,
-                  onExecute: selectedRemoteApp != null ? () => _executeRemoteApp(selectedRemoteApp) : null,
+                  onExecute: (selectedRemoteApp != null && !_state.isAppLaunching(selectedRemoteApp.flatpakAppId))
+                      ? () => _executeRemoteApp(selectedRemoteApp)
+                      : null,
                   onDetails: selectedRemoteApp != null ? () => _showRemoteAppDetails(selectedRemoteApp) : null,
                 ),
               if (_state.currentView == AppView.updates) UpdatesActionPanel(state: _state),
@@ -287,20 +311,63 @@ class _MyHomePageState extends State<MyHomePage> {
     return const SizedBox();
   }
 
-  Future<void> _executeApp(FlatpakApp app) async {
-    _state.log('Executing ${app.name}...');
-    // Fire and forget the flatpak run command.
-    final result = await _state.executeAppCommand(app.application);
-    if (result == 0) {
-      _state.log('${app.name} was successfully executed.');
-    }
-  }
+  Future<void> _executeApp(FlatpakApp app) => _launchFlatpakApp(appId: app.application, appName: app.name);
 
-  Future<void> _executeRemoteApp(FlatpakRemoteApp app) async {
-    _state.log('Executing ${app.name}...');
-    final result = await _state.executeAppCommand(app.flatpakAppId);
+  Future<void> _executeRemoteApp(FlatpakRemoteApp app) => _launchFlatpakApp(appId: app.flatpakAppId, appName: app.name);
+
+  /// Launches a Flatpak application with visual feedback and duplicate-launch protection.
+  /// Flow:
+  /// 1. Mark [appId] as launching (ignoring duplicate triggers while already starting).
+  /// 2. Show a floating launch SnackBar that auto-dismisses after the fallback timeout or on window blur.
+  /// 3. Run `flatpak run` and clear the indicator early if the process exits during startup, showing an error on non-zero failure.
+  Future<void> _launchFlatpakApp({required String appId, required String appName}) async {
+    if (!_state.markAppLaunching(appId)) return;
+
+    _state.log('Executing $appName...');
+
+    if (mounted) {
+      _dismissLaunchSnackBar();
+      final colorScheme = Theme.of(context).colorScheme;
+      final controller = ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Row(
+            children: [
+              Icon(Icons.hourglass_top, size: 18, color: colorScheme.onInverseSurface),
+              const SizedBox(width: 10),
+              Expanded(child: Text('Launching $appName...', overflow: TextOverflow.ellipsis)),
+            ],
+          ),
+          duration: HomeState.defaultLaunchIndicatorDuration,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      _launchSnackBarController = controller;
+      controller.closed.then((_) {
+        if (_launchSnackBarController == controller) {
+          _launchSnackBarController = null;
+        }
+      });
+    }
+
+    final result = await _state.executeAppCommand(appId);
+    if (!mounted) return;
+
+    final wasStillLaunching = _state.isAppLaunching(appId);
+    _state.clearAppLaunching(appId);
+
     if (result == 0) {
-      _state.log('${app.name} was successfully executed.');
+      _state.log('$appName was successfully executed.');
+      if (wasStillLaunching && !_state.hasLaunchingApps) {
+        _dismissLaunchSnackBar();
+      }
+    } else if (wasStillLaunching) {
+      _dismissLaunchSnackBar();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Failed to launch $appName (exit code $result). Check System Logs for details.'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
     }
   }
 
@@ -403,15 +470,19 @@ class _MyHomePageState extends State<MyHomePage> {
   void _showDetails(FlatpakApp app) {
     showDialog(
       context: context,
-      builder: (context) => InstalledAppDetailsDialog(app: app),
+      builder: (context) => InstalledAppDetailsDialog(app: app, settings: _state.settings),
     );
   }
 
   void _showRemoteAppDetails(FlatpakRemoteApp app) {
     showDialog(
       context: context,
-      builder: (context) =>
-          RemoteAppDetailsDialog(app: app, onInstall: () => _installApp(app), dataFetcher: _state.fetchRawAppDetails(app.flatpakAppId)),
+      builder: (context) => RemoteAppDetailsDialog(
+        app: app,
+        onInstall: () => _installApp(app),
+        dataFetcher: _state.fetchRawAppDetails(app.flatpakAppId),
+        settings: _state.settings,
+      ),
     );
   }
 
