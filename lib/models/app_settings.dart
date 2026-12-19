@@ -105,6 +105,13 @@ class AppTheme {
 
 /// A data model representing the user's saved application settings.
 class AppSettings {
+  static const int minIconViewColumns = 1;
+  static const int maxIconViewColumns = 20;
+  static const int defaultIconViewColumns = 6;
+  static const int minGridViewColumns = 1;
+  static const int maxGridViewColumns = 12;
+  static const int defaultGridViewColumns = 3;
+
   bool persistWindowSize;
   bool autoCheckUpdates;
   bool doubleClickMainAction;
@@ -122,11 +129,15 @@ class AppSettings {
   int lastRemoteAppsView;
   bool iconViewShowCategory;
   bool iconViewShowVersion;
+  bool iconViewFixedColumnsEnabled;
+  int iconViewFixedColumns;
   bool gridViewShowCategory;
   bool gridViewShowVersion;
   bool gridViewShowAppId;
   bool gridViewShowSize;
   bool gridViewShowDate;
+  bool gridViewFixedColumnsEnabled;
+  int gridViewFixedColumns;
   bool listViewShowCategory;
   bool listViewShowVersion;
   bool listViewShowAppId;
@@ -154,11 +165,15 @@ class AppSettings {
     this.lastRemoteAppsView = 1,
     this.iconViewShowCategory = true,
     this.iconViewShowVersion = true,
+    this.iconViewFixedColumnsEnabled = false,
+    this.iconViewFixedColumns = defaultIconViewColumns,
     this.gridViewShowCategory = true,
     this.gridViewShowVersion = true,
     this.gridViewShowAppId = true,
     this.gridViewShowSize = true,
     this.gridViewShowDate = true,
+    this.gridViewFixedColumnsEnabled = false,
+    this.gridViewFixedColumns = defaultGridViewColumns,
     this.listViewShowCategory = true,
     this.listViewShowVersion = true,
     this.listViewShowAppId = true,
@@ -187,11 +202,15 @@ class AppSettings {
     'lastRemoteAppsView': lastRemoteAppsView,
     'iconViewShowCategory': iconViewShowCategory,
     'iconViewShowVersion': iconViewShowVersion,
+    'iconViewFixedColumnsEnabled': iconViewFixedColumnsEnabled,
+    'iconViewFixedColumns': iconViewFixedColumns,
     'gridViewShowCategory': gridViewShowCategory,
     'gridViewShowVersion': gridViewShowVersion,
     'gridViewShowAppId': gridViewShowAppId,
     'gridViewShowSize': gridViewShowSize,
     'gridViewShowDate': gridViewShowDate,
+    'gridViewFixedColumnsEnabled': gridViewFixedColumnsEnabled,
+    'gridViewFixedColumns': gridViewFixedColumns,
     'listViewShowCategory': listViewShowCategory,
     'listViewShowVersion': listViewShowVersion,
     'listViewShowAppId': listViewShowAppId,
@@ -224,11 +243,19 @@ class AppSettings {
       lastRemoteAppsView: json['lastRemoteAppsView'] ?? 1,
       iconViewShowCategory: json['iconViewShowCategory'] ?? true,
       iconViewShowVersion: json['iconViewShowVersion'] ?? true,
+      iconViewFixedColumnsEnabled: json['iconViewFixedColumnsEnabled'] ?? false,
+      iconViewFixedColumns: ((json['iconViewFixedColumns'] ?? defaultIconViewColumns) as num)
+          .round()
+          .clamp(minIconViewColumns, maxIconViewColumns),
       gridViewShowCategory: json['gridViewShowCategory'] ?? true,
       gridViewShowVersion: json['gridViewShowVersion'] ?? true,
       gridViewShowAppId: json['gridViewShowAppId'] ?? true,
       gridViewShowSize: json['gridViewShowSize'] ?? true,
       gridViewShowDate: json['gridViewShowDate'] ?? true,
+      gridViewFixedColumnsEnabled: json['gridViewFixedColumnsEnabled'] ?? false,
+      gridViewFixedColumns: ((json['gridViewFixedColumns'] ?? defaultGridViewColumns) as num)
+          .round()
+          .clamp(minGridViewColumns, maxGridViewColumns),
       listViewShowCategory: json['listViewShowCategory'] ?? true,
       listViewShowVersion: json['listViewShowVersion'] ?? true,
       listViewShowAppId: json['listViewShowAppId'] ?? true,

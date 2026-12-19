@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../components/app_dropdown.dart';
 import '../state/home_state.dart';
 
 /// The top toolbar for filtering and searching available updates.
@@ -61,23 +62,16 @@ class UpdatesToolbar extends StatelessWidget {
 
           Expanded(
             flex: 1,
-            child: DropdownButtonFormField<String>(
+            child: AppDropdown<String>(
+              labelText: 'Category',
               isExpanded: true,
-              style: smallTextStyle.copyWith(color: Theme.of(context).colorScheme.onSurface),
-              decoration: compactDecoration.copyWith(labelText: 'Category'),
-              iconSize: 20,
+              fontSize: 13.0,
+              maxMenuHeight: 320.0,
               value: state.availableCategories.contains(state.selectedCategory) ? state.selectedCategory : 'All',
-              items: state.availableCategories.map((category) {
-                return DropdownMenuItem(
-                  value: category,
-                  child: Text(category, overflow: TextOverflow.ellipsis, style: smallTextStyle),
-                );
-              }).toList(),
-              onChanged: (value) {
-                if (value != null) {
-                  state.setCategory(value);
-                }
-              },
+              items: state.availableCategories
+                  .map((category) => AppDropdownOption<String>(value: category, label: category))
+                  .toList(),
+              onChanged: state.setCategory,
             ),
           ),
           SizedBox(height: 24, child: VerticalDivider(indent: 2, endIndent: 2, color: Theme.of(context).dividerColor)),

@@ -166,3 +166,12 @@ install(
   DESTINATION "${CMAKE_INSTALL_PREFIX}/share/applications"
   COMPONENT Runtime
 )
+
+# === AppStream MetaInfo Installation ===
+# Installs the AppStream metadata file required by software centers and Flathub.
+install(
+  FILES
+  "${CMAKE_CURRENT_SOURCE_DIR}/runner/resources/${APPLICATION_ID}.metainfo.xml"
+  DESTINATION "${CMAKE_INSTALL_PREFIX}/share/metainfo"
+  COMPONENT Runtime
+)

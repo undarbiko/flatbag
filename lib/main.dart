@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:window_manager/window_manager.dart';
 import 'package:flutter/material.dart';
 import 'screens/home_page.dart';
@@ -28,7 +29,12 @@ void main() async {
   windowManager.waitUntilReadyToShow(windowOptions, () async {
     await windowManager.show();
     await windowManager.focus();
-    await windowManager.setIcon('icons/flat_bag_128.png');
+    final iconPath = resolveWindowIconPath();
+    if (iconPath != null) {
+      try {
+        await windowManager.setIcon(iconPath);
+      } catch (_) {}
+    }
     await windowManager.setMinimumSize(Size(900 + (settings.textScale - 1.0) * 300, 650 + (settings.textScale - 1.0) * 300));
   });
 
@@ -72,6 +78,34 @@ class MyApp extends StatelessWidget {
       },
     );
   }
+}
+
+/// Resolves the window icon path relative to [Platform.resolvedExecutable] rather than the working directory.
+///
+/// Checks the bundled Flutter assets next to the executable, installed/Flatpak hicolor share paths,
+/// and finally falls back to the working-directory relative path for local development runs.
+String? resolveWindowIconPath({
+  String? resolvedExecutable,
+  bool Function(String path)? fileExists,
+}) {
+  final checkExists = fileExists ?? ((path) => File(path).existsSync());
+  final exePath = resolvedExecutable ?? Platform.resolvedExecutable;
+  final exeDir = File(exePath).parent.path;
+  final parentDir = Directory(exeDir).parent.path;
+
+  final candidates = <String>[
+    '$exeDir/data/flutter_assets/icons/flat_bag_128.png',
+    '$parentDir/share/icons/hicolor/128x128/apps/io.github.undarbiko.flatbag.png',
+    '$exeDir/share/icons/hicolor/128x128/apps/io.github.undarbiko.flatbag.png',
+    'icons/flat_bag_128.png',
+  ];
+
+  for (final candidate in candidates) {
+    try {
+      if (checkExists(candidate)) return candidate;
+    } catch (_) {}
+  }
+  return null;
 }
 
 /// Builds the light and dark [ThemeData] for the application with unified divider colors.

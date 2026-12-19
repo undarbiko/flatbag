@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:flatbag/components/app_dropdown.dart';
 import 'package:flatbag/main.dart';
 import 'package:flatbag/screens/installed_apps_toolbar.dart';
 import 'package:flatbag/screens/remote_apps_toolbar.dart';
@@ -23,12 +24,26 @@ void main() {
         await tester.pumpWidget(MaterialApp(theme: theme, home: Scaffold(body: toolbar)));
         await tester.pumpAndSettle();
 
-        final dropdowns = tester.widgetList<DropdownButton<String>>(
-          find.descendant(of: find.byWidget(toolbar), matching: find.byType(DropdownButton<String>)),
+        final dropdownFinders = find.descendant(
+          of: find.byWidget(toolbar),
+          matching: find.byType(AppDropdown<String>),
         );
+        final dropdowns = tester.widgetList<AppDropdown<String>>(dropdownFinders).toList();
         expect(dropdowns, isNotEmpty);
-        for (final dropdown in dropdowns) {
-          expect(dropdown.style?.color, theme.colorScheme.onSurface);
+        for (int i = 0; i < dropdowns.length; i++) {
+          final dropdown = dropdowns[i];
+          expect(dropdown.isExpanded, isTrue);
+          expect(dropdown.labelText, isNotNull);
+
+          final dropdownFinder = dropdownFinders.at(i);
+          expect(
+            find.descendant(of: dropdownFinder, matching: find.byType(InputDecorator)),
+            findsOneWidget,
+          );
+          final selectedText = tester.widget<Text>(
+            find.descendant(of: dropdownFinder, matching: find.text(dropdown.value)).first,
+          );
+          expect(selectedText.style?.color, theme.colorScheme.onSurface);
         }
 
         final divider = tester.widget<VerticalDivider>(

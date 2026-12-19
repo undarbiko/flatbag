@@ -2,17 +2,113 @@ import 'dart:convert';
 import 'dart:io';
 import '../models/flatpak_app.dart';
 import '../utils/app_logger.dart';
+import 'host_command_runner.dart';
+
+/// Indicates whether a Flatpak remote (default `flathub`) is configured in user and/or system scopes.
+class FlathubRemoteAvailability {
+  final bool user;
+  final bool system;
+
+  const FlathubRemoteAvailability({required this.user, required this.system});
+
+  bool get hasAny => user || system;
+  bool hasScope({required bool isSystem}) => isSystem ? system : user;
+}
 
 class FlatpakService {
+  static const String defaultSystemFlatpakDir = '/var/lib/flatpak';
+  static const String flathubRepoUrl = 'https://dl.flathub.org/repo/flathub.flatpakrepo';
+
+  final HostCommandRunner _commandRunner;
+  final Map<String, String> _environment;
+  final String? _userFlatpakDirOverride;
+  final String? _systemFlatpakDirOverride;
+
+  FlatpakService({
+    HostCommandRunner? commandRunner,
+    Map<String, String>? environment,
+    String? userFlatpakDir,
+    String? systemFlatpakDir,
+  }) : _commandRunner = commandRunner ?? HostCommandRunner(),
+       _environment = environment ?? Platform.environment,
+       _userFlatpakDirOverride = userFlatpakDir,
+       _systemFlatpakDirOverride = systemFlatpakDir;
+
+  /// Resolves host Flatpak installation roots ordered by [installation] scope (`user` vs. `system`).
+  ///
+  /// Uses `FLATPAK_USER_DIR` / `$HOME/.local/share/flatpak` (not `XDG_DATA_HOME`, which Flatpak
+  /// remaps inside the sandbox) and `FLATPAK_SYSTEM_DIR` / `/var/lib/flatpak` so minimal read-only
+  /// manifest grants (`--filesystem=/var/lib/flatpak:ro` and `--filesystem=xdg-data/flatpak:ro`)
+  /// work without requiring `--filesystem=host`.
+  List<String> resolveFlatpakRoots({String? installation}) {
+    final String? envUserDir = _environment['FLATPAK_USER_DIR']?.trim();
+    final String? home = _environment['HOME']?.trim();
+    final String? userDir =
+        _userFlatpakDirOverride ??
+        ((envUserDir != null && envUserDir.isNotEmpty)
+            ? envUserDir
+            : (home != null && home.isNotEmpty ? '$home/.local/share/flatpak' : null));
+
+    final String? envSystemDir = _environment['FLATPAK_SYSTEM_DIR']?.trim();
+    final String systemDir =
+        _systemFlatpakDirOverride ??
+        ((envSystemDir != null && envSystemDir.isNotEmpty) ? envSystemDir : defaultSystemFlatpakDir);
+
+    final bool preferSystem = installation != null && installation.toLowerCase().startsWith('system');
+    final roots = preferSystem ? [systemDir, ?userDir] : [?userDir, systemDir];
+    return roots.toSet().toList();
+  }
+
+  /// Parses the `[Context]` INI section from either a Flatpak `metadata` file or
+  /// `flatpak info --show-permissions` output into human-readable permission labels.
+  /// Returns `null` when no `[Context]` section is present.
+  static List<String>? parsePermissionsMetadata(String content) {
+    final lines = const LineSplitter().convert(content);
+    final List<String> permissions = [];
+    bool foundContextBlock = false;
+    bool insideContextBlock = false;
+
+    for (final line in lines) {
+      final trimmed = line.trim();
+      if (trimmed == '[Context]') {
+        foundContextBlock = true;
+        insideContextBlock = true;
+        continue;
+      }
+      if (insideContextBlock && trimmed.startsWith('[')) break;
+
+      if (insideContextBlock) {
+        if (trimmed.startsWith('shared=')) {
+          if (trimmed.contains('network')) permissions.add('Network Access');
+          if (trimmed.contains('ipc')) permissions.add('Inter-Process Comm. (IPC)');
+        }
+        if (trimmed.startsWith('sockets=')) {
+          if (trimmed.contains('x11') || trimmed.contains('wayland')) permissions.add('Display Server');
+          if (trimmed.contains('pulseaudio')) permissions.add('Audio Output');
+        }
+        if (trimmed.startsWith('filesystems=')) {
+          if (trimmed.contains('host')) permissions.add('Full Host Filesystem');
+          if (trimmed.contains('home')) permissions.add('Home Directory');
+        }
+        if (trimmed.startsWith('devices=')) {
+          if (trimmed.contains('all')) permissions.add('Hardware Devices (Webcam, USB, TPM, etc.)');
+        }
+      }
+    }
+
+    if (!foundContextBlock) return null;
+    return permissions.isNotEmpty ? permissions : ['Strict Sandbox (No external access)'];
+  }
+
   /// Retrieves a list of all currently installed Flatpak applications.
   /// Flow:
   /// 1. Execute `flatpak list` requesting required columns.
   /// 2. Parse stdout lines into application data.
-  /// 3. Enrich data with install dates, icons, and sandbox permissions.
+  /// 3. Enrich data with install dates, icons, desktop categories, and sandbox permissions.
   Future<List<FlatpakApp>> getInstalledApps() async {
     final List<FlatpakApp> parsedApps = [];
     try {
-      final result = await Process.run('flatpak', [
+      final result = await _commandRunner.run('flatpak', [
         'list',
         '--columns=name,description,application,version,branch,arch,runtime,origin,installation,ref,active,latest,size',
       ]);
@@ -28,23 +124,24 @@ class FlatpakService {
 
           if (columns.length >= 13) {
             final appId = columns[2].trim();
-            final installDate = _getInstallDate(appId);
-            final desktopInfo = _parseDesktopInfo(appId);
+            final installation = columns[8].trim();
+            final installDate = _getInstallDate(appId, installation: installation);
+            final desktopInfo = _parseDesktopInfo(appId, installation: installation);
             final categories = desktopInfo.categories;
-            final iconPath = _getIconPath(appId, desktopInfo.iconName);
-            final permissions = _getPermissions(appId);
+            final iconPath = _getIconPath(appId, desktopInfo.iconName, installation: installation);
+            final permissions = await _getPermissions(appId, installation: installation);
 
             parsedApps.add(
               FlatpakApp(
                 name: columns[0].trim(),
                 description: columns[1].trim(),
-                application: columns[2].trim(),
+                application: appId,
                 version: columns[3].trim(),
                 branch: columns[4].trim(),
                 arch: columns[5].trim(),
                 runtime: columns[6].trim(),
                 origin: columns[7].trim(),
-                installation: columns[8].trim(),
+                installation: installation,
                 ref: columns[9].trim(),
                 active: columns[10].trim(),
                 latest: columns[11].trim(),
@@ -71,7 +168,7 @@ class FlatpakService {
   Future<int> executeAppCommand(String appId) async {
     int exitCode = 1;
     try {
-      final result = await Process.run('flatpak', ['run', appId]);
+      final result = await _commandRunner.run('flatpak', ['run', appId]);
       exitCode = result.exitCode;
       if (exitCode != 0) {
         AppLogger().addMessage('Execution failed: ${result.stderr}');
@@ -86,7 +183,7 @@ class FlatpakService {
   /// Flow:
   /// 1. Start the flatpak uninstall process.
   /// 2. Listen to stdout/stderr for logs.
-  /// 3. If successful, remove local desktop overrides and refresh menu caches.
+  /// 3. If successful, remove local desktop overrides (when writable) and refresh menu caches.
   Future<int> uninstallAppCommand(
     String appId,
     String? installation, {
@@ -96,7 +193,7 @@ class FlatpakService {
   }) async {
     int exitCode = 1;
     try {
-      List<String> args = ['uninstall', '-y', '-v'];
+      final List<String> args = ['uninstall', '-y', '-v'];
       if (deleteData) {
         args.add('--delete-data');
       }
@@ -107,30 +204,27 @@ class FlatpakService {
       }
       args.add(appId);
 
-      final process = await Process.start('flatpak', args);
+      final process = await _commandRunner.start('flatpak', args);
       process.stdout.transform(utf8.decoder).transform(const LineSplitter()).listen(onStdOut);
       process.stderr.transform(utf8.decoder).transform(const LineSplitter()).listen(onStdErr);
       exitCode = await process.exitCode;
 
       if (exitCode == 0) {
-        final String? home = Platform.environment['HOME'];
-        if (home != null) {
-          final overrideFile = File('$home/.local/share/applications/$appId.desktop');
-          if (overrideFile.existsSync()) {
-            if (onStdOut != null) onStdOut('Removing desktop menu override: ${overrideFile.path}');
-            try {
+        final String? home = _environment['HOME']?.trim();
+        if (home != null && home.isNotEmpty) {
+          // Inside a Flatpak sandbox without write access to ~/.local/share/applications, skip cleanly.
+          try {
+            final overrideFile = File('$home/.local/share/applications/$appId.desktop');
+            if (overrideFile.existsSync()) {
+              if (onStdOut != null) onStdOut('Removing desktop menu override: ${overrideFile.path}');
               overrideFile.deleteSync();
-            } catch (_) {}
-          }
-          try {
-            Process.run('update-desktop-database', ['$home/.local/share/applications']);
+            }
           } catch (_) {}
-          try {
-            Process.run('kbuildsycoca6', ['--noincremental']);
-          } catch (_) {}
-          try {
-            Process.run('kbuildsycoca5', ['--noincremental']);
-          } catch (_) {}
+          await Future.wait([
+            _commandRunner.runBestEffort('update-desktop-database', ['$home/.local/share/applications']),
+            _commandRunner.runBestEffort('kbuildsycoca6', ['--noincremental']),
+            _commandRunner.runBestEffort('kbuildsycoca5', ['--noincremental']),
+          ]);
         }
       }
     } catch (e) {
@@ -141,61 +235,103 @@ class FlatpakService {
     return exitCode;
   }
 
+  /// Checks whether [remote] (default `flathub`) is configured in user and/or system scopes.
+  Future<FlathubRemoteAvailability> getFlathubRemoteAvailability({String remote = 'flathub'}) async {
+    Future<bool> hasRemoteInScope(String scopeFlag) async {
+      try {
+        final result = await _commandRunner.run('flatpak', ['remotes', scopeFlag, '--columns=name']);
+        if (result.exitCode != 0) return false;
+        final lines = const LineSplitter().convert(result.stdout as String);
+        return lines.any((line) => line.trim() == remote);
+      } catch (_) {
+        return false;
+      }
+    }
+
+    final results = await Future.wait([
+      hasRemoteInScope('--user'),
+      hasRemoteInScope('--system'),
+    ]);
+    return FlathubRemoteAvailability(user: results[0], system: results[1]);
+  }
+
+  /// Adds the official Flathub remote to the chosen scope (`--system` or `--user`).
+  Future<int> addFlathubRemote({required bool isSystem, String remote = 'flathub'}) async {
+    try {
+      final result = await _commandRunner.run('flatpak', [
+        'remote-add',
+        '--if-not-exists',
+        isSystem ? '--system' : '--user',
+        remote,
+        flathubRepoUrl,
+      ]);
+      if (result.exitCode != 0) {
+        AppLogger().addMessage('Failed to add remote "$remote": ${result.stderr}');
+      }
+      return result.exitCode;
+    } catch (e) {
+      AppLogger().addMessage('Failed to add remote "$remote": $e');
+      return 1;
+    }
+  }
+
   /// Retrieves a list of available Flatpak updates.
   /// Flow:
   /// 1. Execute `flatpak remote-ls --updates`.
-  /// 2. Parse output and retrieve local desktop info and icons.
+  /// 2. Throw when the command fails so callers can distinguish errors from having zero updates.
+  /// 3. Parse output and retrieve local desktop info and icons.
   Future<List<FlatpakApp>> getUpdates() async {
     final List<FlatpakApp> updates = [];
-    try {
-      final result = await Process.run('flatpak', [
-        'remote-ls',
-        '--updates',
-        '--app',
-        '--columns=name,description,application,version,branch,arch,origin',
-      ]);
+    final result = await _commandRunner.run('flatpak', [
+      'remote-ls',
+      '--updates',
+      '--app',
+      '--columns=name,description,application,version,branch,arch,origin',
+    ]);
 
-      if (result.exitCode == 0) {
-        final String output = result.stdout as String;
-        final List<String> lines = output.trim().split('\n');
+    if (result.exitCode != 0) {
+      final stderrText = (result.stderr as String?)?.trim() ?? '';
+      final msg = stderrText.isNotEmpty ? stderrText : 'flatpak exited with code ${result.exitCode}';
+      AppLogger().addMessage('Failed to check for updates: $msg');
+      throw Exception(msg);
+    }
 
-        for (var line in lines) {
-          if (line.trim().isEmpty) continue;
+    final String output = result.stdout as String;
+    final List<String> lines = output.trim().split('\n');
 
-          final columns = line.split('\t');
+    for (var line in lines) {
+      if (line.trim().isEmpty) continue;
 
-          if (columns.length >= 7) {
-            final appId = columns[2].trim();
-            final desktopInfo = _parseDesktopInfo(appId);
-            final iconPath = _getIconPath(appId, desktopInfo.iconName);
+      final columns = line.split('\t');
 
-            updates.add(
-              FlatpakApp(
-                name: columns[0].trim(),
-                description: columns[1].trim(),
-                application: appId,
-                version: columns[3].trim(),
-                branch: columns[4].trim(),
-                arch: columns[5].trim(),
-                runtime: '',
-                origin: columns[6].trim(),
-                installation: 'update',
-                ref: '',
-                active: '',
-                latest: '',
-                size: 'Unknown',
-                installDate: null,
-                iconPath: iconPath,
-                permissions: [],
-                categories: desktopInfo.categories,
-                keywords: desktopInfo.keywords,
-              ),
-            );
-          }
-        }
+      if (columns.length >= 7) {
+        final appId = columns[2].trim();
+        final desktopInfo = _parseDesktopInfo(appId);
+        final iconPath = _getIconPath(appId, desktopInfo.iconName);
+
+        updates.add(
+          FlatpakApp(
+            name: columns[0].trim(),
+            description: columns[1].trim(),
+            application: appId,
+            version: columns[3].trim(),
+            branch: columns[4].trim(),
+            arch: columns[5].trim(),
+            runtime: '',
+            origin: columns[6].trim(),
+            installation: 'update',
+            ref: '',
+            active: '',
+            latest: '',
+            size: 'Unknown',
+            installDate: null,
+            iconPath: iconPath,
+            permissions: [],
+            categories: desktopInfo.categories,
+            keywords: desktopInfo.keywords,
+          ),
+        );
       }
-    } catch (e) {
-      AppLogger().addMessage('Failed to check for updates: $e');
     }
     return updates;
   }
@@ -204,7 +340,7 @@ class FlatpakService {
   Future<int> updateAppCommand(String appId, {void Function(String line)? onStdOut, void Function(String line)? onStdErr}) async {
     int exitCode = 1;
     try {
-      final process = await Process.start('flatpak', ['update', '-y', '-v', appId]);
+      final process = await _commandRunner.start('flatpak', ['update', '-y', '-v', appId]);
 
       process.stdout.transform(utf8.decoder).transform(const LineSplitter()).listen(onStdOut);
       process.stderr.transform(utf8.decoder).transform(const LineSplitter()).listen(onStdErr);
@@ -236,7 +372,7 @@ class FlatpakService {
       args.add('flathub');
       args.add(appId);
 
-      final process = await Process.start('flatpak', args);
+      final process = await _commandRunner.start('flatpak', args);
 
       process.stdout.transform(utf8.decoder).transform(const LineSplitter()).listen(onStdOut);
       process.stderr.transform(utf8.decoder).transform(const LineSplitter()).listen(onStdErr);
@@ -250,22 +386,55 @@ class FlatpakService {
     return exitCode;
   }
 
-  /// Retrieves the installation date of a Flatpak application from the filesystem.
-  DateTime? _getInstallDate(String appId) {
-    final String? home = Platform.environment['HOME'];
-
-    if (home != null) {
-      final userDir = Directory('$home/.local/share/flatpak/app/$appId/current');
-      if (userDir.existsSync()) {
-        return userDir.statSync().modified;
+  /// Fetches download sizes for applications in [remote] across both system and user scopes.
+  /// System sizes take precedence over user sizes when an application appears in both scopes.
+  Future<Map<String, String>> getRemoteDownloadSizes({String remote = 'flathub'}) async {
+    Future<ProcessResult?> runScope(String scopeFlag) async {
+      try {
+        return await _commandRunner.run('flatpak', ['remote-ls', scopeFlag, '--columns=application,download-size', remote]);
+      } catch (_) {
+        return null;
       }
     }
 
-    final systemDir = Directory('/var/lib/flatpak/app/$appId/current');
-    if (systemDir.existsSync()) {
-      return systemDir.statSync().modified;
+    final results = await Future.wait([
+      runScope('--system'),
+      runScope('--user'),
+    ]);
+
+    final Map<String, String> systemSizes = {};
+    final Map<String, String> userSizes = {};
+    final RegExp regex = RegExp(r'^(\S+)\s+(.+)$');
+
+    void parseOutput(String output, Map<String, String> map) {
+      for (final line in const LineSplitter().convert(output)) {
+        final match = regex.firstMatch(line.trim());
+        if (match != null) {
+          map[match.group(1)!] = match.group(2)!;
+        }
+      }
     }
 
+    if (results[0] != null && results[0]!.exitCode == 0) {
+      parseOutput(results[0]!.stdout as String, systemSizes);
+    }
+    if (results[1] != null && results[1]!.exitCode == 0) {
+      parseOutput(results[1]!.stdout as String, userSizes);
+    }
+
+    return {...userSizes, ...systemSizes};
+  }
+
+  /// Retrieves the installation date of a Flatpak application from the host Flatpak directories.
+  DateTime? _getInstallDate(String appId, {String? installation}) {
+    for (final root in resolveFlatpakRoots(installation: installation)) {
+      try {
+        final dir = Directory('$root/app/$appId/current');
+        if (dir.existsSync()) {
+          return dir.statSync().modified;
+        }
+      } catch (_) {}
+    }
     return null;
   }
 
@@ -275,32 +444,33 @@ class FlatpakService {
   /// 2. Search for standard SVG icons in the exports directory.
   /// 3. Fallback to searching standard PNG sizes.
   /// 4. If all else fails, search using the application ID.
-  String? _getIconPath(String appId, String? iconName) {
-    final String? home = Platform.environment['HOME'];
-
+  String? _getIconPath(String appId, String? iconName, {String? installation}) {
     final List<String> basePaths = [
-      if (home != null) '$home/.local/share/flatpak/exports/share/icons/hicolor',
-      '/var/lib/flatpak/exports/share/icons/hicolor',
+      for (final root in resolveFlatpakRoots(installation: installation)) '$root/exports/share/icons/hicolor',
     ];
 
-    final List<String> sizes = ['128x128', '256x256', '64x64', '512x512', '32x32'];
+    const List<String> sizes = ['128x128', '256x256', '64x64', '512x512', '32x32'];
 
     String? searchForIcon(String name) {
       for (final basePath in basePaths) {
-        final File svgFile = File('$basePath/scalable/apps/$name.svg');
-        if (svgFile.existsSync()) return svgFile.path;
+        try {
+          final File svgFile = File('$basePath/scalable/apps/$name.svg');
+          if (svgFile.existsSync()) return svgFile.path;
 
-        for (final size in sizes) {
-          final File iconFile = File('$basePath/$size/apps/$name.png');
-          if (iconFile.existsSync()) return iconFile.path;
-        }
+          for (final size in sizes) {
+            final File iconFile = File('$basePath/$size/apps/$name.png');
+            if (iconFile.existsSync()) return iconFile.path;
+          }
+        } catch (_) {}
       }
       return null;
     }
 
     if (iconName != null && iconName.isNotEmpty) {
       if (iconName.startsWith('/')) {
-        if (File(iconName).existsSync()) return iconName;
+        try {
+          if (File(iconName).existsSync()) return iconName;
+        } catch (_) {}
       } else {
         final path = searchForIcon(iconName);
         if (path != null) return path;
@@ -310,84 +480,67 @@ class FlatpakService {
     return searchForIcon(appId);
   }
 
-  /// Extracts sandbox permissions from the active Flatpak metadata file.
-  List<String> _getPermissions(String appId) {
-    final String? home = Platform.environment['HOME'];
-
-    final List<String> metadataPaths = [
-      if (home != null) '$home/.local/share/flatpak/app/$appId/current/active/metadata',
-      '/var/lib/flatpak/app/$appId/current/active/metadata',
-    ];
-
-    for (final path in metadataPaths) {
-      final file = File(path);
-      if (file.existsSync()) {
-        final lines = file.readAsLinesSync();
-        List<String> permissions = [];
-        bool insideContextBlock = false;
-
-        for (final line in lines) {
-          if (line.trim() == '[Context]') {
-            insideContextBlock = true;
-            continue;
-          }
-          if (insideContextBlock && line.startsWith('[')) break;
-
-          if (insideContextBlock) {
-            if (line.startsWith('shared=')) {
-              if (line.contains('network')) permissions.add('Network Access');
-              if (line.contains('ipc')) permissions.add('Inter-Process Comm. (IPC)');
-            }
-            if (line.startsWith('sockets=')) {
-              if (line.contains('x11') || line.contains('wayland')) permissions.add('Display Server');
-              if (line.contains('pulseaudio')) permissions.add('Audio Output');
-            }
-            if (line.startsWith('filesystems=')) {
-              if (line.contains('host')) permissions.add('Full Host Filesystem');
-              if (line.contains('home')) permissions.add('Home Directory');
-            }
-            if (line.startsWith('devices=')) {
-              if (line.contains('all')) permissions.add('Hardware Devices (Webcam, USB, TPM, etc.)');
-            }
-          }
+  /// Extracts sandbox permissions from the active Flatpak metadata file, falling back to
+  /// `flatpak info --show-permissions` via [HostCommandRunner] if metadata is not directly readable.
+  Future<List<String>> _getPermissions(String appId, {String? installation}) async {
+    for (final root in resolveFlatpakRoots(installation: installation)) {
+      try {
+        final file = File('$root/app/$appId/current/active/metadata');
+        if (file.existsSync()) {
+          final parsed = parsePermissionsMetadata(file.readAsStringSync());
+          if (parsed != null) return parsed;
         }
-        return permissions.isNotEmpty ? permissions : ['Strict Sandbox (No external access)'];
-      }
+      } catch (_) {}
     }
+
+    // Fallback for stricter sandboxes where host Flatpak metadata directories are not mounted.
+    try {
+      final List<String> args = ['info'];
+      if (installation != null) {
+        final lower = installation.toLowerCase();
+        if (lower.startsWith('system')) {
+          args.add('--system');
+        } else if (lower.startsWith('user')) {
+          args.add('--user');
+        }
+      }
+      args.addAll(['--show-permissions', appId]);
+      final result = await _commandRunner.run('flatpak', args);
+      if (result.exitCode == 0) {
+        final parsed = parsePermissionsMetadata(result.stdout as String);
+        if (parsed != null) return parsed;
+      }
+    } catch (_) {}
+
     return ['Unknown'];
   }
 
   /// Parses the application's `.desktop` file to extract categories, keywords, and icon names.
-  DesktopInfo _parseDesktopInfo(String appId) {
-    final String? home = Platform.environment['HOME'];
-
-    final List<String> desktopPaths = [
-      if (home != null) '$home/.local/share/flatpak/exports/share/applications/$appId.desktop',
-      '/var/lib/flatpak/exports/share/applications/$appId.desktop',
-    ];
-
+  DesktopInfo _parseDesktopInfo(String appId, {String? installation}) {
     List<String> categories = ['Uncategorized'];
     List<String> keywords = [];
     String? iconName;
 
-    for (final path in desktopPaths) {
-      final file = File(path);
-      if (file.existsSync()) {
-        final lines = file.readAsLinesSync();
+    for (final root in resolveFlatpakRoots(installation: installation)) {
+      try {
+        final file = File('$root/exports/share/applications/$appId.desktop');
+        if (file.existsSync()) {
+          final lines = file.readAsLinesSync();
 
-        for (final line in lines) {
-          if (line.startsWith('Categories=')) {
-            final categoryString = line.substring('Categories='.length);
-            categories = categoryString.split(';').where((c) => c.trim().isNotEmpty).toList();
-          } else if (line.startsWith('Icon=')) {
-            iconName = line.substring('Icon='.length).trim();
-          } else if (line.startsWith('Keywords=')) {
-            final keywordString = line.substring('Keywords='.length);
-            keywords = keywordString.split(';').where((k) => k.trim().isNotEmpty).toList();
+          for (final line in lines) {
+            if (line.startsWith('Categories=')) {
+              final categoryString = line.substring('Categories='.length);
+              categories = categoryString.split(';').where((c) => c.trim().isNotEmpty).toList();
+            } else if (line.startsWith('Icon=')) {
+              iconName = line.substring('Icon='.length).trim();
+            } else if (line.startsWith('Keywords=')) {
+              final keywordString = line.substring('Keywords='.length);
+              keywords = keywordString.split(';').where((k) => k.trim().isNotEmpty).toList();
+            }
           }
+          break;
         }
-        break;
-      }
+      } catch (_) {}
     }
 
     return DesktopInfo(categories, keywords, iconName);

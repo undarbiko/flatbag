@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../components/app_dropdown.dart';
 import '../../state/home_state.dart';
 
 /// The top toolbar for filtering, sorting, and changing the view mode of installed applications.
@@ -83,44 +84,32 @@ class InstalledAppsToolbar extends StatelessWidget {
 
           Expanded(
             flex: 1,
-            child: DropdownButtonFormField<String>(
+            child: AppDropdown<String>(
+              labelText: 'Category',
               isExpanded: true,
-              style: smallTextStyle.copyWith(color: Theme.of(context).colorScheme.onSurface),
-              decoration: compactDecoration.copyWith(labelText: 'Category'),
-              iconSize: 20, // Smaller dropdown arrow
+              fontSize: 13.0,
+              maxMenuHeight: 320.0,
               value: state.availableCategories.contains(state.selectedCategory) ? state.selectedCategory : 'All',
-              items: state.availableCategories.map((category) {
-                return DropdownMenuItem(
-                  value: category,
-                  child: Text(category, overflow: TextOverflow.ellipsis, style: smallTextStyle),
-                );
-              }).toList(),
-              onChanged: (value) {
-                if (value != null) {
-                  state.setCategory(value);
-                }
-              },
+              items: state.availableCategories
+                  .map((category) => AppDropdownOption<String>(value: category, label: category))
+                  .toList(),
+              onChanged: state.setCategory,
             ),
           ),
           const SizedBox(width: 8),
 
           Expanded(
             flex: 1,
-            child: DropdownButtonFormField<String>(
+            child: AppDropdown<String>(
+              labelText: 'Sort By',
               isExpanded: true,
-              style: smallTextStyle.copyWith(color: Theme.of(context).colorScheme.onSurface),
-              decoration: compactDecoration.copyWith(labelText: 'Sort By'),
-              iconSize: 20,
+              fontSize: 13.0,
+              maxMenuHeight: 320.0,
               value: state.availableSortOptions.contains(state.sortBy) ? state.sortBy : 'Alphabet',
               items: state.availableSortOptions
-                  .map(
-                    (s) => DropdownMenuItem(
-                      value: s,
-                      child: Text(s, style: smallTextStyle),
-                    ),
-                  )
+                  .map((s) => AppDropdownOption<String>(value: s, label: s))
                   .toList(),
-              onChanged: (val) => state.setSort(val!),
+              onChanged: state.setSort,
             ),
           ),
 

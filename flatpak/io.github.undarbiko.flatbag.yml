@@ -1,0 +1,63 @@
+# Flathub offline source-build input manifest for flatpak-flutter.
+# Generate the vendored offline Flathub manifest with:
+#   ./flatpak/build-flatpak.sh --generate-sources
+# Before submitting to Flathub, pin the flatbag source `tag` and `commit` to the release tag.
+id: io.github.undarbiko.flatbag
+runtime: org.gnome.Platform
+runtime-version: '50'
+sdk: org.gnome.Sdk
+command: flatbag
+
+finish-args:
+  - --share=ipc
+  - --socket=fallback-x11
+  - --socket=wayland
+  - --device=dri
+  - --share=network
+  # Required for flatpak-spawn --host to run host flatpak commands (list/install/update/uninstall/run).
+  - --talk-name=org.freedesktop.Flatpak
+  # Minimal read-only host Flatpak mounts for icons, .desktop categories, install dates, and metadata.
+  - --filesystem=/var/lib/flatpak:ro
+  - --filesystem=xdg-data/flatpak:ro
+
+modules:
+  - name: flatbag
+    buildsystem: simple
+    build-options:
+      arch:
+        x86_64:
+          env:
+            BUNDLE_PATH: build/linux/x64/release/bundle
+        aarch64:
+          env:
+            BUNDLE_PATH: build/linux/arm64/release/bundle
+      append-path: /run/build/flatbag/flutter/bin
+      env:
+        PUB_CACHE: /run/build/flatbag/.pub-cache
+    build-commands:
+      - setup-flutter.sh
+      - |
+        APP_VERSION="$(grep '^version:' pubspec.yaml | awk '{print $2}' | cut -d '+' -f 1)"
+        flutter build linux --release --no-pub \
+          --dart-define="APP_VERSION=${APP_VERSION}" \
+          --dart-define="APP_BUILD=flathub"
+      - install -d /app/flatbag /app/bin /app/share/applications /app/share/metainfo
+      - cp -r "${BUNDLE_PATH}/flatbag" "${BUNDLE_PATH}/data" "${BUNDLE_PATH}/lib" /app/flatbag/
+      - ln -s /app/flatbag/flatbag /app/bin/flatbag
+      - install -Dm644 linux/runner/resources/io.github.undarbiko.flatbag.desktop /app/share/applications/io.github.undarbiko.flatbag.desktop
+      - install -Dm644 linux/runner/resources/io.github.undarbiko.flatbag.metainfo.xml /app/share/metainfo/io.github.undarbiko.flatbag.metainfo.xml
+      - |
+        for size in 32 64 128 256 512; do
+          install -Dm644 "linux/runner/resources/flat_bag_${size}.png" \
+            "/app/share/icons/hicolor/${size}x${size}/apps/io.github.undarbiko.flatbag.png"
+        done
+        install -Dm644 linux/runner/resources/flat_bag.svg \
+          /app/share/icons/hicolor/scalable/apps/io.github.undarbiko.flatbag.svg
+    sources:
+      - type: git
+        url: https://github.com/undarbiko/flatbag.git
+        tag: v1.1.1
+      - type: git
+        url: https://github.com/flutter/flutter.git
+        tag: 3.50.3
+        dest: flutter

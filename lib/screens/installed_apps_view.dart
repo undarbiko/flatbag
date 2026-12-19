@@ -1,4 +1,7 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import '../components/app_scrollbar.dart';
+import '../components/dual_scroll_grid_viewport.dart';
 import '../models/flatpak_app.dart';
 import '../state/home_state.dart';
 import 'app_icon.dart';
@@ -14,14 +17,72 @@ class InstalledAppsView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (state.filteredApps.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.search_off, size: 48, color: Colors.grey),
-            const SizedBox(height: 16),
-            Text('No apps found matching "${state.searchQuery}"'),
-          ],
+      if (state.installedAppsError != null && state.flatpakInstalledApps.isEmpty) {
+        return AppScrollbar(
+          controller: state.scrollController,
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24.0),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(Icons.error_outline, size: 48, color: Colors.orange),
+                  const SizedBox(height: 16),
+                  const Text('Unable to load installed applications', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 8),
+                  Text(state.installedAppsError!, textAlign: TextAlign.center),
+                  const SizedBox(height: 16),
+                  ElevatedButton.icon(
+                    onPressed: () {
+                      state.setLoading(true);
+                      state.fetchFlatpakList();
+                    },
+                    icon: const Icon(Icons.refresh, size: 18),
+                    label: const Text('Retry'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      }
+
+      if (state.flatpakInstalledApps.isEmpty) {
+        return AppScrollbar(
+          controller: state.scrollController,
+          child: const Center(
+            child: Padding(
+              padding: EdgeInsets.all(24.0),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.apps_outlined, size: 48, color: Colors.grey),
+                  SizedBox(height: 16),
+                  Text('No Flatpak applications installed', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                  SizedBox(height: 8),
+                  Text('Open Remote Apps to browse and install applications from Flathub.', textAlign: TextAlign.center),
+                ],
+              ),
+            ),
+          ),
+        );
+      }
+
+      return AppScrollbar(
+        controller: state.scrollController,
+        child: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(Icons.search_off, size: 48, color: Colors.grey),
+              const SizedBox(height: 16),
+              Text(
+                state.searchQuery.isNotEmpty
+                    ? 'No apps found matching "${state.searchQuery}"'
+                    : 'No apps found in category "${state.selectedCategory}"',
+              ),
+            ],
+          ),
         ),
       );
     }
@@ -35,7 +96,10 @@ class InstalledAppsView extends StatelessWidget {
       return _InstalledAppGridView(state: state, onAppMainAction: onAppMainAction);
     }
 
-    return _InstalledAppListView(state: state, onAppMainAction: onAppMainAction);
+    return AppScrollbar(
+      controller: state.scrollController,
+      child: _InstalledAppListView(state: state, onAppMainAction: onAppMainAction),
+    );
   }
 }
 
@@ -167,45 +231,56 @@ class _InstalledAppGridView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textScale = MediaQuery.textScalerOf(context).scale(1);
-    final gridDelegate = SliverGridDelegateWithMaxCrossAxisExtent(
+    final groups = state.isCategorySortActive ? state.groupedInstalledApps : null;
+    final apps = state.filteredApps;
+    final int maxRowItemCount = groups != null
+        ? groups.fold(0, (maxCount, group) => math.max(maxCount, group.apps.length))
+        : apps.length;
+
+    return DualScrollGridViewport(
+      verticalController: state.scrollController,
+      minColumnsEnabled: state.settings.gridViewFixedColumnsEnabled,
+      minColumns: state.settings.gridViewFixedColumns,
+      maxRowItemCount: maxRowItemCount,
+      minItemWidth: 250 * textScale,
       maxCrossAxisExtent: 300 * textScale,
       childAspectRatio: 3 / 2,
       crossAxisSpacing: 8,
       mainAxisSpacing: 8,
-    );
-
-    if (state.isCategorySortActive) {
-      final groups = state.groupedInstalledApps;
-      return CustomScrollView(
-        controller: state.scrollController,
-        slivers: [
-          for (final group in groups) ...[
-            SliverToBoxAdapter(child: CategorySectionHeader(category: group.category, count: group.apps.length)),
-            SliverPadding(
-              padding: const EdgeInsets.symmetric(horizontal: 8.0),
-              sliver: SliverGrid.builder(
-                gridDelegate: gridDelegate,
-                itemCount: group.apps.length,
-                itemBuilder: (context, index) => _InstalledAppGridCard(
-                  state: state,
-                  app: group.apps[index],
-                  onAppMainAction: onAppMainAction,
+      horizontalPadding: 8.0,
+      builder: (context, gridDelegate) {
+        if (groups != null) {
+          return CustomScrollView(
+            controller: state.scrollController,
+            slivers: [
+              for (final group in groups) ...[
+                SliverToBoxAdapter(child: CategorySectionHeader(category: group.category, count: group.apps.length)),
+                SliverPadding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8.0),
+                  sliver: SliverGrid.builder(
+                    gridDelegate: gridDelegate,
+                    itemCount: group.apps.length,
+                    itemBuilder: (context, index) => _InstalledAppGridCard(
+                      state: state,
+                      app: group.apps[index],
+                      onAppMainAction: onAppMainAction,
+                    ),
+                  ),
                 ),
-              ),
-            ),
-          ],
-          const SliverToBoxAdapter(child: SizedBox(height: 16)),
-        ],
-      );
-    }
+              ],
+              const SliverToBoxAdapter(child: SizedBox(height: 16)),
+            ],
+          );
+        }
 
-    final apps = state.filteredApps;
-    return GridView.builder(
-      controller: state.scrollController,
-      padding: const EdgeInsets.all(8.0),
-      gridDelegate: gridDelegate,
-      itemCount: apps.length,
-      itemBuilder: (context, index) => _InstalledAppGridCard(state: state, app: apps[index], onAppMainAction: onAppMainAction),
+        return GridView.builder(
+          controller: state.scrollController,
+          padding: const EdgeInsets.all(8.0),
+          gridDelegate: gridDelegate,
+          itemCount: apps.length,
+          itemBuilder: (context, index) => _InstalledAppGridCard(state: state, app: apps[index], onAppMainAction: onAppMainAction),
+        );
+      },
     );
   }
 }
@@ -327,51 +402,62 @@ class _InstalledAppIconView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textScale = MediaQuery.textScalerOf(context).scale(1);
-    final gridDelegate = SliverGridDelegateWithMaxCrossAxisExtent(
+    final groups = state.isCategorySortActive ? state.groupedInstalledApps : null;
+    final apps = state.filteredApps;
+    final int maxRowItemCount = groups != null
+        ? groups.fold(0, (maxCount, group) => math.max(maxCount, group.apps.length))
+        : apps.length;
+
+    return DualScrollGridViewport(
+      verticalController: state.scrollController,
+      minColumnsEnabled: state.settings.iconViewFixedColumnsEnabled,
+      minColumns: state.settings.iconViewFixedColumns,
+      maxRowItemCount: maxRowItemCount,
+      minItemWidth: 100 * textScale,
       maxCrossAxisExtent: 110 * textScale,
       childAspectRatio: 0.75,
       crossAxisSpacing: 12,
       mainAxisSpacing: 12,
-    );
-
-    if (state.isCategorySortActive) {
-      final groups = state.groupedInstalledApps;
-      return CustomScrollView(
-        controller: state.scrollController,
-        slivers: [
-          for (final group in groups) ...[
-            SliverToBoxAdapter(child: CategorySectionHeader(category: group.category, count: group.apps.length)),
-            SliverPadding(
-              padding: const EdgeInsets.symmetric(horizontal: 16.0),
-              sliver: SliverGrid.builder(
-                gridDelegate: gridDelegate,
-                itemCount: group.apps.length,
-                itemBuilder: (context, index) => _InstalledAppIconItem(
-                  state: state,
-                  app: group.apps[index],
-                  textScale: textScale,
-                  onAppMainAction: onAppMainAction,
+      horizontalPadding: 16.0,
+      builder: (context, gridDelegate) {
+        if (groups != null) {
+          return CustomScrollView(
+            controller: state.scrollController,
+            slivers: [
+              for (final group in groups) ...[
+                SliverToBoxAdapter(child: CategorySectionHeader(category: group.category, count: group.apps.length)),
+                SliverPadding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                  sliver: SliverGrid.builder(
+                    gridDelegate: gridDelegate,
+                    itemCount: group.apps.length,
+                    itemBuilder: (context, index) => _InstalledAppIconItem(
+                      state: state,
+                      app: group.apps[index],
+                      textScale: textScale,
+                      onAppMainAction: onAppMainAction,
+                    ),
+                  ),
                 ),
-              ),
-            ),
-          ],
-          const SliverToBoxAdapter(child: SizedBox(height: 16)),
-        ],
-      );
-    }
+              ],
+              const SliverToBoxAdapter(child: SizedBox(height: 16)),
+            ],
+          );
+        }
 
-    final apps = state.filteredApps;
-    return GridView.builder(
-      controller: state.scrollController,
-      padding: const EdgeInsets.all(16.0),
-      gridDelegate: gridDelegate,
-      itemCount: apps.length,
-      itemBuilder: (context, index) => _InstalledAppIconItem(
-        state: state,
-        app: apps[index],
-        textScale: textScale,
-        onAppMainAction: onAppMainAction,
-      ),
+        return GridView.builder(
+          controller: state.scrollController,
+          padding: const EdgeInsets.all(16.0),
+          gridDelegate: gridDelegate,
+          itemCount: apps.length,
+          itemBuilder: (context, index) => _InstalledAppIconItem(
+            state: state,
+            app: apps[index],
+            textScale: textScale,
+            onAppMainAction: onAppMainAction,
+          ),
+        );
+      },
     );
   }
 }

@@ -48,6 +48,7 @@ INSTALL_DIR="/opt/flatbag"
 BIN_PATH="/usr/local/bin/flatbag"
 APP_ID="io.github.undarbiko.flatbag"
 DESKTOP_FILE="/usr/share/applications/${APP_ID}.desktop"
+METAINFO_FILE="/usr/share/metainfo/${APP_ID}.metainfo.xml"
 ICON_THEME_DIR="/usr/share/icons/hicolor"
 
 remove_binary() {
@@ -80,6 +81,13 @@ remove_binary() {
         rm -f "$DESKTOP_FILE"
     else
         echo "==> Desktop entry $DESKTOP_FILE not found, skipping."
+    fi
+
+    if [ -f "$METAINFO_FILE" ]; then
+        echo "==> Removing AppStream MetaInfo $METAINFO_FILE..."
+        rm -f "$METAINFO_FILE"
+    else
+        echo "==> AppStream MetaInfo $METAINFO_FILE not found, skipping."
     fi
 
     if [ -d "$ICON_THEME_DIR" ]; then

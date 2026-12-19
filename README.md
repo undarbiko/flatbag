@@ -102,7 +102,9 @@ During execution, FlatBag interacts with the following resources:
   * `sizes_cache.json` (App download sizes cache)
 
 **External Commands Executed:**
-* `flatpak` (for `run`, `install`, `uninstall`, `update`, and `remote-ls`)
+* `flatpak` (for `list`, `run`, `install`, `uninstall`, `update`, and `remote-ls`)
+* Optional desktop cache refresh tools on uninstall (`update-desktop-database`, `kbuildsycoca6`, `kbuildsycoca5`)
+* When running inside a Flatpak sandbox (`FLATPAK_ID` / `/.flatpak-info`), host commands are routed automatically via `flatpak-spawn --host` (requiring `--talk-name=org.freedesktop.Flatpak` in the Flatpak manifest).
 
 ## Disclaimer
 

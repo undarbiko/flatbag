@@ -181,7 +181,9 @@ class _MyHomePageState extends State<MyHomePage> {
                               children: [
                                 _buildToolBar(), // Inject the tool bar
                                 Expanded(
-                                  child: AppScrollbar(controller: _state.scrollController, child: _buildCurrentMainView()),
+                                  child: _state.currentView == AppView.installedApps || _state.currentView == AppView.remoteApps
+                                      ? _buildCurrentMainView()
+                                      : AppScrollbar(controller: _state.scrollController, child: _buildCurrentMainView()),
                                 ),
                               ],
                             ),
@@ -305,6 +307,57 @@ class _MyHomePageState extends State<MyHomePage> {
     }
 
     if (isSystem == null) return;
+
+    // Verify the flathub remote exists in the chosen scope before queuing installation.
+    final availability = await _state.checkFlathubRemotes();
+    if (!availability.hasScope(isSystem: isSystem)) {
+      if (!mounted) return;
+      final scopeLabel = isSystem ? 'System-wide' : 'Current User';
+      final alternateScopeLabel = isSystem ? 'Current User' : 'System-wide';
+      final hasAlternate = availability.hasScope(isSystem: !isSystem);
+
+      final action = await showDialog<String>(
+        context: context,
+        builder: (context) => AlertDialog(
+          key: const Key('missing_flathub_remote_dialog'),
+          title: const Text('Flathub Remote Not Configured'),
+          content: Text(
+            hasAlternate
+                ? 'The "flathub" remote is not configured for $scopeLabel installations, '
+                      'but it is available for $alternateScopeLabel installations.'
+                : 'The "flathub" remote is not configured for $scopeLabel installations. '
+                      'Would you like FlatBag to add the official Flathub repository now?',
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, 'cancel'), child: const Text('Cancel')),
+            if (hasAlternate)
+              OutlinedButton(
+                onPressed: () => Navigator.pop(context, 'switch'),
+                child: Text('Use $alternateScopeLabel'),
+              ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(context, 'add'),
+              child: const Text('Add Flathub & Install'),
+            ),
+          ],
+        ),
+      );
+
+      if (action == null || action == 'cancel') return;
+      if (action == 'switch') {
+        isSystem = !isSystem;
+      } else if (action == 'add') {
+        final added = await _state.addFlathubRemote(isSystem: isSystem);
+        if (!added) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Failed to add the Flathub remote ($scopeLabel). Check System Logs for details.')),
+          );
+          return;
+        }
+      }
+      requireConfirmation = false;
+    }
 
     // Enforce confirmation when triggered via double-click and a default scope bypassed the scope picker dialog.
     if (requireConfirmation && _state.settings.defaultInstallScope != 'ask') {

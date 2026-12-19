@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../components/app_dropdown.dart';
 import '../models/app_settings.dart';
 import '../state/home_state.dart';
 
@@ -46,9 +47,9 @@ class SettingsView extends StatelessWidget {
                   subtitle: 'Select the default scope when installing new applications.',
                   value: state.draftSettings.defaultInstallScope,
                   items: const [
-                    DropdownMenuItem(value: 'ask', child: Text('Ask every time', style: TextStyle(fontSize: 14))),
-                    DropdownMenuItem(value: 'user', child: Text('Current User', style: TextStyle(fontSize: 14))),
-                    DropdownMenuItem(value: 'system', child: Text('System-wide', style: TextStyle(fontSize: 14))),
+                    AppDropdownOption(value: 'ask', label: 'Ask every time'),
+                    AppDropdownOption(value: 'user', label: 'Current User'),
+                    AppDropdownOption(value: 'system', label: 'System-wide'),
                   ],
                   onChanged: (value) => state.updateDraftSettings(defaultInstallScope: value),
                 ),
@@ -57,10 +58,10 @@ class SettingsView extends StatelessWidget {
                   subtitle: 'Select how installed applications are displayed by default.',
                   value: state.draftSettings.defaultInstalledAppsView,
                   items: const [
-                    DropdownMenuItem(value: -1, child: Text('Remember Last Used', style: TextStyle(fontSize: 14))),
-                    DropdownMenuItem(value: 0, child: Text('List', style: TextStyle(fontSize: 14))),
-                    DropdownMenuItem(value: 1, child: Text('Grid Cards', style: TextStyle(fontSize: 14))),
-                    DropdownMenuItem(value: 2, child: Text('Icons', style: TextStyle(fontSize: 14))),
+                    AppDropdownOption(value: -1, label: 'Remember Last Used'),
+                    AppDropdownOption(value: 0, label: 'List'),
+                    AppDropdownOption(value: 1, label: 'Grid Cards'),
+                    AppDropdownOption(value: 2, label: 'Icons'),
                   ],
                   onChanged: (value) => state.updateDraftSettings(defaultInstalledAppsView: value),
                 ),
@@ -69,10 +70,10 @@ class SettingsView extends StatelessWidget {
                   subtitle: 'Select how available remote applications are displayed by default.',
                   value: state.draftSettings.defaultRemoteAppsView,
                   items: const [
-                    DropdownMenuItem(value: -1, child: Text('Remember Last Used', style: TextStyle(fontSize: 14))),
-                    DropdownMenuItem(value: 0, child: Text('List', style: TextStyle(fontSize: 14))),
-                    DropdownMenuItem(value: 1, child: Text('Grid Cards', style: TextStyle(fontSize: 14))),
-                    DropdownMenuItem(value: 2, child: Text('Icons', style: TextStyle(fontSize: 14))),
+                    AppDropdownOption(value: -1, label: 'Remember Last Used'),
+                    AppDropdownOption(value: 0, label: 'List'),
+                    AppDropdownOption(value: 1, label: 'Grid Cards'),
+                    AppDropdownOption(value: 2, label: 'Icons'),
                   ],
                   onChanged: (value) => state.updateDraftSettings(defaultRemoteAppsView: value),
                 ),
@@ -89,9 +90,9 @@ class SettingsView extends StatelessWidget {
                   subtitle: 'Select the overall color theme of the application.',
                   value: state.draftSettings.themeMode,
                   items: const [
-                    DropdownMenuItem(value: 'system', child: Text('Default', style: TextStyle(fontSize: 14))),
-                    DropdownMenuItem(value: 'light', child: Text('Light Mode', style: TextStyle(fontSize: 14))),
-                    DropdownMenuItem(value: 'dark', child: Text('Dark Mode', style: TextStyle(fontSize: 14))),
+                    AppDropdownOption(value: 'system', label: 'Default'),
+                    AppDropdownOption(value: 'light', label: 'Light Mode'),
+                    AppDropdownOption(value: 'dark', label: 'Dark Mode'),
                   ],
                   onChanged: (value) => state.updateDraftSettings(themeMode: value),
                 ),
@@ -100,10 +101,10 @@ class SettingsView extends StatelessWidget {
                   subtitle: 'Adjust the global font size of the application.',
                   value: state.draftSettings.textScale,
                   items: const [
-                    DropdownMenuItem(value: 0.8, child: Text('Small', style: TextStyle(fontSize: 14))),
-                    DropdownMenuItem(value: 1.0, child: Text('Normal', style: TextStyle(fontSize: 14))),
-                    DropdownMenuItem(value: 1.2, child: Text('Large', style: TextStyle(fontSize: 14))),
-                    DropdownMenuItem(value: 1.4, child: Text('Extra Large', style: TextStyle(fontSize: 14))),
+                    AppDropdownOption(value: 0.8, label: 'Small'),
+                    AppDropdownOption(value: 1.0, label: 'Normal'),
+                    AppDropdownOption(value: 1.2, label: 'Large'),
+                    AppDropdownOption(value: 1.4, label: 'Extra Large'),
                   ],
                   onChanged: (value) => state.updateDraftSettings(textScale: value),
                 ),
@@ -136,13 +137,13 @@ class SettingsView extends StatelessWidget {
               children: [
                 _SettingsCheckboxRow(
                   title: 'Show Scrollbar Arrows',
-                  subtitle: 'Display up and down arrow buttons at the top and bottom of scrollbars.',
+                  subtitle: 'Display stepper arrow buttons at the ends of vertical and horizontal scrollbars.',
                   value: state.draftSettings.scrollbarShowArrows,
                   onChanged: (value) => state.updateDraftSettings(scrollbarShowArrows: value),
                 ),
                 _SettingsSliderRow(
                   title: 'Scrollbar Width',
-                  subtitle: 'Adjust the width of vertical scrollbars across the application.',
+                  subtitle: 'Adjust the thickness of vertical and horizontal scrollbars across the application.',
                   value: state.draftSettings.scrollbarWidth,
                   min: AppScrollbarConfig.minWidth,
                   max: AppScrollbarConfig.maxWidth,
@@ -155,11 +156,11 @@ class SettingsView extends StatelessWidget {
                   subtitle: 'Choose the shape and visual style of the scrollbar drag handle.',
                   value: state.draftSettings.scrollbarHandleStyle,
                   items: const [
-                    DropdownMenuItem(value: 'pill', child: Text('Pill', style: TextStyle(fontSize: 14))),
-                    DropdownMenuItem(value: 'rounded', child: Text('Rounded', style: TextStyle(fontSize: 14))),
-                    DropdownMenuItem(value: 'square', child: Text('Square', style: TextStyle(fontSize: 14))),
-                    DropdownMenuItem(value: 'beveled', child: Text('Beveled', style: TextStyle(fontSize: 14))),
-                    DropdownMenuItem(value: 'classicGrip', child: Text('Classic Grip', style: TextStyle(fontSize: 14))),
+                    AppDropdownOption(value: 'pill', label: 'Pill'),
+                    AppDropdownOption(value: 'rounded', label: 'Rounded'),
+                    AppDropdownOption(value: 'square', label: 'Square'),
+                    AppDropdownOption(value: 'beveled', label: 'Beveled'),
+                    AppDropdownOption(value: 'classicGrip', label: 'Classic Grip'),
                   ],
                   onChanged: (value) => state.updateDraftSettings(scrollbarHandleStyle: value),
                 ),
@@ -168,8 +169,8 @@ class SettingsView extends StatelessWidget {
                   subtitle: 'Choose what happens when clicking the empty track above or below the handle.',
                   value: state.draftSettings.scrollbarTrackClickBehavior,
                   items: const [
-                    DropdownMenuItem(value: 'page', child: Text('Page Up / Down', style: TextStyle(fontSize: 14))),
-                    DropdownMenuItem(value: 'jump', child: Text('Jump to Position', style: TextStyle(fontSize: 14))),
+                    AppDropdownOption(value: 'page', label: 'Page Up / Down'),
+                    AppDropdownOption(value: 'jump', label: 'Jump to Position'),
                   ],
                   onChanged: (value) => state.updateDraftSettings(scrollbarTrackClickBehavior: value),
                 ),
@@ -192,6 +193,25 @@ class SettingsView extends StatelessWidget {
                   subtitle: 'Display the application version in the icon view.',
                   value: state.draftSettings.iconViewShowVersion,
                   onChanged: (value) => state.updateDraftSettings(iconViewShowVersion: value),
+                ),
+                _SettingsCheckboxRow(
+                  key: const Key('settings_icon_view_min_columns_toggle'),
+                  title: 'Minimum Items per Row',
+                  subtitle: 'Keep at least a set number of icons per full row, scrolling horizontally if the window is too narrow.',
+                  value: state.draftSettings.iconViewFixedColumnsEnabled,
+                  onChanged: (value) => state.updateDraftSettings(iconViewFixedColumnsEnabled: value),
+                ),
+                _SettingsDropdownRow<int>(
+                  dropdownKey: const Key('settings_icon_view_min_columns_dropdown'),
+                  title: 'Items per Row',
+                  subtitle: 'Minimum number of icons displayed per full row when enabled.',
+                  enabled: state.draftSettings.iconViewFixedColumnsEnabled,
+                  value: state.draftSettings.iconViewFixedColumns,
+                  items: [
+                    for (int n = AppSettings.minIconViewColumns; n <= AppSettings.maxIconViewColumns; n++)
+                      AppDropdownOption<int>(value: n, label: '$n ${n == 1 ? 'item' : 'items'}'),
+                  ],
+                  onChanged: (value) => state.updateDraftSettings(iconViewFixedColumns: value),
                 ),
               ],
             ),
@@ -230,6 +250,25 @@ class SettingsView extends StatelessWidget {
                   subtitle: 'Display the date information in the grid view.',
                   value: state.draftSettings.gridViewShowDate,
                   onChanged: (value) => state.updateDraftSettings(gridViewShowDate: value),
+                ),
+                _SettingsCheckboxRow(
+                  key: const Key('settings_grid_view_min_columns_toggle'),
+                  title: 'Minimum Items per Row',
+                  subtitle: 'Keep at least a set number of cards per full row, scrolling horizontally if the window is too narrow.',
+                  value: state.draftSettings.gridViewFixedColumnsEnabled,
+                  onChanged: (value) => state.updateDraftSettings(gridViewFixedColumnsEnabled: value),
+                ),
+                _SettingsDropdownRow<int>(
+                  dropdownKey: const Key('settings_grid_view_min_columns_dropdown'),
+                  title: 'Items per Row',
+                  subtitle: 'Minimum number of cards displayed per full row when enabled.',
+                  enabled: state.draftSettings.gridViewFixedColumnsEnabled,
+                  value: state.draftSettings.gridViewFixedColumns,
+                  items: [
+                    for (int n = AppSettings.minGridViewColumns; n <= AppSettings.maxGridViewColumns; n++)
+                      AppDropdownOption<int>(value: n, label: '$n ${n == 1 ? 'item' : 'items'}'),
+                  ],
+                  onChanged: (value) => state.updateDraftSettings(gridViewFixedColumns: value),
                 ),
               ],
             ),
@@ -330,6 +369,7 @@ class _SettingsCheckboxRow extends StatelessWidget {
   final ValueChanged<bool?> onChanged;
 
   const _SettingsCheckboxRow({
+    super.key,
     required this.title,
     required this.subtitle,
     required this.value,
@@ -355,16 +395,22 @@ class _SettingsControlRow extends StatelessWidget {
   final String title;
   final String subtitle;
   final Widget control;
+  final bool enabled;
 
   const _SettingsControlRow({
     required this.title,
     required this.subtitle,
     required this.control,
+    this.enabled = true,
   });
 
   @override
   Widget build(BuildContext context) {
-    final subtitleColor = Theme.of(context).colorScheme.onSurfaceVariant;
+    final theme = Theme.of(context);
+    final titleColor = enabled ? theme.colorScheme.onSurface : theme.colorScheme.onSurface.withValues(alpha: 0.45);
+    final subtitleColor = enabled
+        ? theme.colorScheme.onSurfaceVariant
+        : theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.45);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 10.0),
       child: Row(
@@ -374,7 +420,7 @@ class _SettingsControlRow extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: const TextStyle(fontSize: 14)),
+                Text(title, style: TextStyle(fontSize: 14, color: titleColor)),
                 const SizedBox(height: 2),
                 Text(subtitle, style: TextStyle(fontSize: 12, color: subtitleColor)),
               ],
@@ -389,18 +435,22 @@ class _SettingsControlRow extends StatelessWidget {
 }
 
 class _SettingsDropdownRow<T> extends StatelessWidget {
+  final Key? dropdownKey;
   final String title;
   final String subtitle;
   final T value;
-  final List<DropdownMenuItem<T>> items;
-  final ValueChanged<T?> onChanged;
+  final List<AppDropdownOption<T>> items;
+  final ValueChanged<T> onChanged;
+  final bool enabled;
 
   const _SettingsDropdownRow({
+    this.dropdownKey,
     required this.title,
     required this.subtitle,
     required this.value,
     required this.items,
     required this.onChanged,
+    this.enabled = true,
   });
 
   @override
@@ -409,22 +459,18 @@ class _SettingsDropdownRow<T> extends StatelessWidget {
     return _SettingsControlRow(
       title: title,
       subtitle: subtitle,
-      control: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10.0, vertical: 4.0),
-        decoration: BoxDecoration(
-          color: theme.cardColor,
-          border: Border.all(color: theme.colorScheme.outline.withValues(alpha: 0.45), width: 0.75),
-          borderRadius: BorderRadius.circular(6.0),
-        ),
-        child: DropdownButtonHideUnderline(
-          child: DropdownButton<T>(
-            isDense: true,
-            iconSize: 20,
-            value: value,
-            items: items,
-            onChanged: onChanged,
-          ),
-        ),
+      enabled: enabled,
+      control: AppDropdown<T>(
+        key: dropdownKey,
+        enabled: enabled,
+        width: 210,
+        triggerHeight: 34,
+        fontSize: 13.5,
+        borderRadius: 6.0,
+        triggerBackgroundColor: theme.cardColor,
+        value: value,
+        items: items,
+        onChanged: onChanged,
       ),
     );
   }

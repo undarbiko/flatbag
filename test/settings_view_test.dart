@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:flatbag/components/app_dropdown.dart';
 import 'package:flatbag/models/app_settings.dart';
 import 'package:flatbag/screens/settings_view.dart';
 import 'package:flatbag/state/home_state.dart';
@@ -16,7 +17,12 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           theme: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF9BA2FF), brightness: brightness)),
-          home: Scaffold(body: SettingsView(state: state)),
+          home: Scaffold(
+            body: ListenableBuilder(
+              listenable: state,
+              builder: (context, _) => SettingsView(state: state),
+            ),
+          ),
         ),
       );
 
@@ -26,13 +32,14 @@ void main() {
         expect(tile.controlAffinity, ListTileControlAffinity.trailing);
       }
 
-      final stringDropdowns = tester.widgetList<DropdownButton<String>>(find.byType(DropdownButton<String>)).toList();
-      final intDropdowns = tester.widgetList<DropdownButton<int>>(find.byType(DropdownButton<int>)).toList();
-      final doubleDropdowns = tester.widgetList<DropdownButton<double>>(find.byType(DropdownButton<double>)).toList();
+      final stringDropdowns = tester.widgetList<AppDropdown<String>>(find.byType(AppDropdown<String>)).toList();
+      final intDropdowns = tester.widgetList<AppDropdown<int>>(find.byType(AppDropdown<int>)).toList();
+      final doubleDropdowns = tester.widgetList<AppDropdown<double>>(find.byType(AppDropdown<double>)).toList();
 
-      expect(stringDropdowns.length + intDropdowns.length + doubleDropdowns.length, 7);
+      expect(stringDropdowns.length + intDropdowns.length + doubleDropdowns.length, 9);
       for (final dropdown in [...stringDropdowns, ...intDropdowns, ...doubleDropdowns]) {
-        expect(dropdown.isDense, isTrue);
+        expect(dropdown.width, 210);
+        expect(dropdown.triggerHeight, 34);
       }
 
       final slider = tester.widget<Slider>(find.byType(Slider));
@@ -47,6 +54,42 @@ void main() {
       await tester.tap(find.text('Persist Window Size on Exit'));
       await tester.pump();
       expect(state.draftSettings.persistWindowSize, !initialPersist);
+
+      // Opening a Settings AppDropdown and choosing an item updates draft settings.
+      await tester.tap(find.text('Ask every time'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(AppDropdown.popupSurfaceKey), findsOneWidget);
+      await tester.tap(find.text('System-wide'));
+      await tester.pumpAndSettle();
+      expect(state.draftSettings.defaultInstallScope, 'system');
+      expect(find.byKey(AppDropdown.popupSurfaceKey), findsNothing);
+
+      // Minimum items-per-row count dropdowns start disabled and unlock when toggled on.
+      final iconCountDropdownFinder = find.byKey(const Key('settings_icon_view_min_columns_dropdown'));
+      final gridCountDropdownFinder = find.byKey(const Key('settings_grid_view_min_columns_dropdown'));
+      expect(tester.widget<AppDropdown<int>>(iconCountDropdownFinder).enabled, isFalse);
+      expect(tester.widget<AppDropdown<int>>(gridCountDropdownFinder).enabled, isFalse);
+
+      await tester.ensureVisible(iconCountDropdownFinder);
+      await tester.pumpAndSettle();
+      await tester.tap(iconCountDropdownFinder);
+      await tester.pumpAndSettle();
+      expect(find.byKey(AppDropdown.popupSurfaceKey), findsNothing);
+
+      final iconToggleFinder = find.byKey(const Key('settings_icon_view_min_columns_toggle'));
+      await tester.ensureVisible(iconToggleFinder);
+      await tester.pumpAndSettle();
+      await tester.tap(iconToggleFinder);
+      await tester.pumpAndSettle();
+      expect(state.draftSettings.iconViewFixedColumnsEnabled, isTrue);
+      expect(tester.widget<AppDropdown<int>>(iconCountDropdownFinder).enabled, isTrue);
+
+      await tester.tap(iconCountDropdownFinder);
+      await tester.pumpAndSettle();
+      expect(find.byKey(AppDropdown.popupSurfaceKey), findsOneWidget);
+      await tester.tap(find.text('8 items'));
+      await tester.pumpAndSettle();
+      expect(state.draftSettings.iconViewFixedColumns, 8);
     });
   }
 }
