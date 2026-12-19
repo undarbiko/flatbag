@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../components/app_scrollbar.dart';
+import '../components/research_app_button.dart';
+import '../models/app_settings.dart';
 import '../models/flatpak_remote_app.dart';
+import '../utils/app_research_launcher.dart';
 import 'screenshot_viewer_dialog.dart';
 import 'custom_action_button.dart';
 import '../main.dart'; // Import to access SemanticColors
@@ -12,8 +15,19 @@ class RemoteAppDetailsDialog extends StatefulWidget {
   final FlatpakRemoteApp app;
   final VoidCallback? onInstall;
   final Future<Map<String, dynamic>?>? dataFetcher;
+  final AppSettings? settings;
+  final ExternalUrlLauncher? urlLauncher;
+  final PromptClipboardWriter? clipboardWriter;
 
-  const RemoteAppDetailsDialog({super.key, required this.app, this.onInstall, this.dataFetcher});
+  const RemoteAppDetailsDialog({
+    super.key,
+    required this.app,
+    this.onInstall,
+    this.dataFetcher,
+    this.settings,
+    this.urlLauncher,
+    this.clipboardWriter,
+  });
 
   @override
   State<RemoteAppDetailsDialog> createState() => _RemoteAppDetailsDialogState();
@@ -125,18 +139,35 @@ class _RemoteAppDetailsDialogState extends State<RemoteAppDetailsDialog> {
               ),
               // --- Footer ---
               Padding(
-                padding: const EdgeInsets.only(right: 16.0, bottom: 16.0, top: 8.0),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    CustomActionButton(
-                      icon: Icons.exit_to_app,
-                      label: 'Close',
-                      color: Theme.of(context).brightness == Brightness.dark ? Colors.grey[800]! : Colors.grey[300]!,
-                      textColor: Theme.of(context).colorScheme.onSurface,
-                      onPressed: () => Navigator.pop(context),
-                    ),
-                  ],
+                padding: const EdgeInsets.only(left: 16.0, right: 16.0, bottom: 16.0, top: 8.0),
+                child: Builder(
+                  builder: (context) {
+                    final activeSettings = widget.settings ?? AppSettings();
+                    return Row(
+                      mainAxisAlignment: activeSettings.showWebSearch ? MainAxisAlignment.spaceBetween : MainAxisAlignment.end,
+                      children: [
+                        if (activeSettings.showWebSearch)
+                          ResearchAppButton(
+                            target: AppResearchTarget(
+                              name: widget.app.name,
+                              appId: widget.app.flatpakAppId,
+                              summary: widget.app.summary,
+                              categories: widget.app.categories,
+                            ),
+                            settings: activeSettings,
+                            urlLauncher: widget.urlLauncher,
+                            clipboardWriter: widget.clipboardWriter,
+                          ),
+                        CustomActionButton(
+                          icon: Icons.exit_to_app,
+                          label: 'Close',
+                          color: Theme.of(context).brightness == Brightness.dark ? Colors.grey[800]! : Colors.grey[300]!,
+                          textColor: Theme.of(context).colorScheme.onSurface,
+                          onPressed: () => Navigator.pop(context),
+                        ),
+                      ],
+                    );
+                  },
                 ),
               ),
             ],
