@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../components/selected_app_header_title.dart';
 import '../../models/flatpak_app.dart';
 import 'custom_action_button.dart';
 import '../main.dart'; // Import to access SemanticColors
@@ -6,11 +7,19 @@ import '../main.dart'; // Import to access SemanticColors
 /// A contextual action panel that displays the selected app's name and provides execution, details, and uninstallation actions.
 class ActionsPanel extends StatelessWidget {
   final FlatpakApp? selectedApp;
+  final VoidCallback? onAppNameTap;
   final VoidCallback? onExecute;
   final VoidCallback? onDetails;
   final VoidCallback? onUninstall;
 
-  const ActionsPanel({super.key, required this.selectedApp, required this.onExecute, required this.onDetails, required this.onUninstall});
+  const ActionsPanel({
+    super.key,
+    required this.selectedApp,
+    this.onAppNameTap,
+    required this.onExecute,
+    required this.onDetails,
+    required this.onUninstall,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -28,13 +37,12 @@ class ActionsPanel extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  selectedApp?.name ?? "No App Selected",
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 16,
-                    color: selectedApp != null ? Theme.of(context).colorScheme.onSurface : Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
+                SelectedAppHeaderTitle(
+                  title: selectedApp?.name ?? 'No App Selected',
+                  color: selectedApp != null
+                      ? Theme.of(context).colorScheme.onSurface
+                      : Theme.of(context).colorScheme.onSurfaceVariant,
+                  onTap: selectedApp != null ? onAppNameTap : null,
                 ),
                 Text(
                   selectedApp?.categories.join(' • ') ?? "Select an app from the list",

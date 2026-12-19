@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
+import '../components/selected_app_header_title.dart';
 import '../models/flatpak_app.dart';
 import '../state/home_state.dart';
 
 /// A contextual action panel for the updates view, allowing users to process individual or all available updates.
 class UpdatesActionPanel extends StatelessWidget {
   final HomeState state;
+  final VoidCallback? onAppNameTap;
 
-  const UpdatesActionPanel({super.key, required this.state});
+  const UpdatesActionPanel({super.key, required this.state, this.onAppNameTap});
 
   @override
   Widget build(BuildContext context) {
@@ -28,10 +30,24 @@ class UpdatesActionPanel extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  hasSelection ? selectedUpdate.name : "No Update Selected",
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: hasSelection ? Colors.black : Colors.grey[600]),
-                  overflow: TextOverflow.ellipsis,
+                SelectedAppHeaderTitle(
+                  title: hasSelection ? selectedUpdate.name : 'No Update Selected',
+                  color: hasSelection ? Colors.black : Colors.grey[600]!,
+                  onTap: hasSelection
+                      ? (onAppNameTap ??
+                            () {
+                              final isVisible = state.filteredUpdates.any((a) => a.uniqueId == selectedUpdate!.uniqueId);
+                              if (!isVisible) {
+                                ScaffoldMessenger.of(context)
+                                  ..hideCurrentSnackBar()
+                                  ..showSnackBar(
+                                    const SnackBar(content: Text('Selected app is hidden by the current filter.')),
+                                  );
+                                return;
+                              }
+                              state.requestScrollToSelected();
+                            })
+                      : null,
                 ),
                 Text(
                   hasSelection

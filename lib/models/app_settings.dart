@@ -115,6 +115,7 @@ class AppSettings {
   bool persistWindowSize;
   bool autoCheckUpdates;
   bool doubleClickMainAction;
+  bool animateScrollToSelected;
   String defaultInstallScope;
   String themeMode;
   int accentColor;
@@ -151,6 +152,7 @@ class AppSettings {
     this.persistWindowSize = true,
     this.autoCheckUpdates = true,
     this.doubleClickMainAction = true,
+    this.animateScrollToSelected = false,
     this.defaultInstallScope = 'ask',
     this.themeMode = 'system',
     this.accentColor = 0xFF9BA2FF,
@@ -188,6 +190,7 @@ class AppSettings {
     'persistWindowSize': persistWindowSize,
     'autoCheckUpdates': autoCheckUpdates,
     'doubleClickMainAction': doubleClickMainAction,
+    'animateScrollToSelected': animateScrollToSelected,
     'defaultInstallScope': defaultInstallScope,
     'themeMode': themeMode,
     'accentColor': accentColor,
@@ -226,6 +229,7 @@ class AppSettings {
       persistWindowSize: json['persistWindowSize'] ?? true,
       autoCheckUpdates: json['autoCheckUpdates'] ?? true,
       doubleClickMainAction: json['doubleClickMainAction'] ?? true,
+      animateScrollToSelected: json['animateScrollToSelected'] ?? false,
       defaultInstallScope: json['defaultInstallScope'] ?? 'ask',
       themeMode: json['themeMode'] ?? 'system',
       accentColor: json['accentColor'] ?? 0xFF9BA2FF,

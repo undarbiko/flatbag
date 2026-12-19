@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../components/selected_app_header_title.dart';
 import '../models/flatpak_remote_app.dart';
 import 'custom_action_button.dart';
 import '../main.dart'; // Import to access SemanticColors
@@ -6,11 +7,19 @@ import '../main.dart'; // Import to access SemanticColors
 /// A contextual action panel that displays the selected remote app's name and provides install, execute, and details actions.
 class RemoteActionsPanel extends StatelessWidget {
   final FlatpakRemoteApp? selectedApp;
+  final VoidCallback? onAppNameTap;
   final VoidCallback? onInstall;
   final VoidCallback? onExecute;
   final VoidCallback? onDetails;
 
-  const RemoteActionsPanel({super.key, required this.selectedApp, required this.onInstall, required this.onExecute, required this.onDetails});
+  const RemoteActionsPanel({
+    super.key,
+    required this.selectedApp,
+    this.onAppNameTap,
+    required this.onInstall,
+    required this.onExecute,
+    required this.onDetails,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -29,13 +38,12 @@ class RemoteActionsPanel extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  selectedApp?.name ?? "No App Selected",
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 16,
-                    color: selectedApp != null ? Theme.of(context).colorScheme.onSurface : Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
+                SelectedAppHeaderTitle(
+                  title: selectedApp?.name ?? 'No App Selected',
+                  color: selectedApp != null
+                      ? Theme.of(context).colorScheme.onSurface
+                      : Theme.of(context).colorScheme.onSurfaceVariant,
+                  onTap: selectedApp != null ? onAppNameTap : null,
                 ),
                 Text(
                   selectedApp?.summary ?? "Select an app from the list",

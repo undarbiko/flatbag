@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../components/scroll_to_selected_list.dart';
 import '../state/home_state.dart';
 import '../screens/app_icon.dart';
 
@@ -88,59 +89,74 @@ class UpdatesView extends StatelessWidget {
       );
     }
 
-    return ListView.builder(
+    final int selectedIndex = state.selectedAppId == null
+        ? -1
+        : updates.indexWhere((a) => a.uniqueId == state.selectedAppId);
+
+    return ScrollToSelectedList(
       controller: state.scrollController,
-      itemCount: updates.length,
-      itemBuilder: (context, index) {
-        final app = updates[index];
-        final bool isEol = app.eolMessage != null;
-        final bool isSelected = state.selectedAppId == app.uniqueId;
+      scrollToSelectedListenable: state.scrollToSelectedRequest,
+      animate: state.settings.animateScrollToSelected,
+      selectedFlatIndex: selectedIndex >= 0 ? selectedIndex : null,
+      totalItemCount: updates.length,
+      builder: (context, selectedItemKey, onItemBuilt) {
+        return ListView.builder(
+          controller: state.scrollController,
+          itemCount: updates.length,
+          itemBuilder: (context, index) {
+            onItemBuilt(index);
+            final app = updates[index];
+            final bool isEol = app.eolMessage != null;
+            final bool isSelected = state.selectedAppId == app.uniqueId;
 
-        final String actionText;
-        final Color actionColor;
-        if (isEol) {
-          if (app.eolRebaseId != null) {
-            actionText = 'Migrate';
-            actionColor = Colors.orange;
-          } else {
-            actionText = 'Uninstall';
-            actionColor = Colors.red;
-          }
-        } else {
-          actionText = 'Update';
-          actionColor = Colors.green;
-        }
+            final String actionText;
+            final Color actionColor;
+            if (isEol) {
+              if (app.eolRebaseId != null) {
+                actionText = 'Migrate';
+                actionColor = Colors.orange;
+              } else {
+                actionText = 'Uninstall';
+                actionColor = Colors.red;
+              }
+            } else {
+              actionText = 'Update';
+              actionColor = Colors.green;
+            }
 
-        return Card(
-          margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          color: isSelected ? Theme.of(context).colorScheme.inversePrimary : null,
-          child: ListTile(
-            onTap: () => state.selectApp(app.uniqueId),
-            selected: isSelected,
-            leading: AppIcon(iconPath: app.iconPath, size: 40),
-            title: Text(app.name, style: const TextStyle(fontWeight: FontWeight.bold)),
-            subtitle: isEol
-                ? Text('⚠️ ${app.eolMessage}', style: const TextStyle(color: Colors.deepOrange))
-                : Text('New Version: ${app.version}\nBranch: ${app.branch}'),
-            trailing: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text.rich(
-                  TextSpan(
-                    children: [
-                      const TextSpan(text: 'Action: '),
+            return Card(
+              key: index == selectedIndex ? selectedItemKey : null,
+              margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              color: isSelected ? Theme.of(context).colorScheme.inversePrimary : null,
+              child: ListTile(
+                onTap: () => state.selectApp(app.uniqueId),
+                selected: isSelected,
+                leading: AppIcon(iconPath: app.iconPath, size: 40),
+                title: Text(app.name, style: const TextStyle(fontWeight: FontWeight.bold)),
+                subtitle: isEol
+                    ? Text('⚠️ ${app.eolMessage}', style: const TextStyle(color: Colors.deepOrange))
+                    : Text('New Version: ${app.version}\nBranch: ${app.branch}'),
+                trailing: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text.rich(
                       TextSpan(
-                        text: actionText,
-                        style: TextStyle(fontWeight: FontWeight.bold, color: actionColor),
+                        children: [
+                          const TextSpan(text: 'Action: '),
+                          TextSpan(
+                            text: actionText,
+                            style: TextStyle(fontWeight: FontWeight.bold, color: actionColor),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-            isThreeLine: true,
-          ),
+                isThreeLine: true,
+              ),
+            );
+          },
         );
       },
     );
