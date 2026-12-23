@@ -5,8 +5,11 @@ import '../components/app_scrollbar.dart';
 import '../components/dual_scroll_grid_viewport.dart';
 import '../components/launching_item_overlay.dart';
 import '../components/scroll_to_selected_list.dart';
+import '../components/styled_surface.dart';
 import '../main.dart'; // Import to access SemanticColors
+import '../models/app_color_theme.dart';
 import '../models/flatpak_remote_app.dart';
+import '../models/theme_surface_spec.dart';
 import '../state/home_state.dart';
 import 'category_section_header.dart';
 
@@ -182,6 +185,13 @@ Color? _resolveItemBackgroundColor(
   required bool isCard,
 }) {
   final theme = Theme.of(context);
+  final customColors = theme.extension<AppCustomThemeColors>();
+  if (customColors != null) {
+    if (isSelected) return customColors.selectedItemBackground;
+    if (isInstalled) return customColors.installedItemTint;
+    return isCard ? customColors.cardBackground : null;
+  }
+
   final colorScheme = theme.colorScheme;
   if (isSelected) {
     return colorScheme.primaryContainer;
@@ -310,95 +320,129 @@ class _RemoteListItem extends StatelessWidget {
     final String? size = app.size;
     final String? dateStr = _formatReleaseDate(app.currentReleaseDate);
     final String? version = app.currentReleaseVersion;
+    final customColors = Theme.of(context).extension<AppCustomThemeColors>();
+    final itemBg = _resolveItemBackgroundColor(context, isSelected: isSelected, isInstalled: app.isInstalled, isCard: true);
+    final itemSpec = ViewItemVisualSpec.resolve(
+      context,
+      region: isSelected ? ThemeRegionId.listItemSelected : ThemeRegionId.listItem,
+      isSelected: isSelected,
+      installedTintOverride: app.isInstalled ? itemBg : null,
+    );
+    final style = itemSpec.style;
+    final Color titleColor = itemSpec.titleColor;
+    final Color descColor = itemSpec.descColor;
+    final Color metaColor = itemSpec.metaColor;
+
+    final tileStack = Stack(
+      children: [
+        ListTile(
+          selected: isSelected,
+          leading: app.iconUrl != null
+              ? CachedNetworkImage(
+                  imageUrl: app.iconUrl!,
+                  width: 40,
+                  height: 40,
+                  placeholder: (context, url) => SizedBox(
+                    width: 40,
+                    height: 40,
+                    child: Center(child: Icon(Icons.downloading, size: 20, color: metaColor)),
+                  ),
+                  errorWidget: (context, url, error) {
+                    debugPrint('Failed to load icon for ${app.name}: $error');
+                    return const Icon(Icons.broken_image, size: 40, color: Colors.redAccent);
+                  },
+                )
+              : Icon(Icons.public, size: 40, color: metaColor),
+          title: Row(
+            children: [
+              Flexible(
+                child: Text(
+                  app.name,
+                  style: TextStyle(fontWeight: FontWeight.bold, color: titleColor),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              if (version != null && state.settings.listViewShowVersion)
+                Padding(
+                  padding: const EdgeInsets.only(left: 8.0),
+                  child: Text(version, style: TextStyle(fontSize: 12, color: metaColor)),
+                ),
+            ],
+          ),
+          subtitle: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (state.settings.listViewShowDescription)
+                hasDetails
+                    ? Text(app.summary, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: descColor))
+                    : Text(
+                        'Fetching details...',
+                        style: TextStyle(color: metaColor, fontStyle: FontStyle.italic),
+                      ),
+              if (state.settings.listViewShowAppId)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4.0),
+                  child: Text(app.flatpakAppId, style: TextStyle(fontSize: 12, color: metaColor)),
+                ),
+            ],
+          ),
+          trailing: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              if (app.categories.isNotEmpty && state.settings.listViewShowCategory)
+                Text(app.categories.first, style: TextStyle(fontSize: 11, color: metaColor)),
+              if (size != null && state.settings.listViewShowSize)
+                Text('download size: $size', style: TextStyle(fontSize: 11, color: metaColor)),
+              if (dateStr != null && state.settings.listViewShowDate) Text(dateStr, style: TextStyle(fontSize: 11, color: metaColor)),
+            ],
+          ),
+          onTap: () {
+            if (state.handleItemTap(app.flatpakAppId, toggleSelectionWhenDisabled: false)) {
+              if (!app.isInstalled || !state.isAppLaunching(app.flatpakAppId)) {
+                onAppMainAction?.call(app);
+              }
+            }
+          },
+        ),
+        if (app.isInstalled) const Positioned(bottom: 4, left: 4, child: Icon(Icons.check_circle, size: 16, color: Colors.green)),
+      ],
+    );
+
+    if (!itemSpec.useStyledSurface) {
+      return LaunchingItemOverlay(
+        isLaunching: isLaunching,
+        borderRadius: 12.0,
+        child: Card(
+          color: itemBg,
+          margin: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12.0),
+            side: isSelected
+                ? BorderSide(color: customColors?.accentColor ?? Theme.of(context).primaryColor, width: 1.0)
+                : BorderSide(color: customColors?.outlineColor ?? const Color.fromARGB(100, 166, 166, 166), width: 1.0),
+          ),
+          child: tileStack,
+        ),
+      );
+    }
 
     return LaunchingItemOverlay(
       isLaunching: isLaunching,
-      borderRadius: 12.0,
-      child: Card(
-        color: _resolveItemBackgroundColor(context, isSelected: isSelected, isInstalled: app.isInstalled, isCard: true),
-        margin: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12.0),
-          side: isSelected
-              ? BorderSide(color: Theme.of(context).primaryColor, width: 1.0)
-              : const BorderSide(color: Color.fromARGB(100, 166, 166, 166), width: 1.0),
+      borderRadius: itemSpec.resolvedRadius,
+      child: StyledSurface(
+        regionStyle: itemSpec.regionStyle,
+        regionColors: itemSpec.regionColors,
+        color: itemSpec.regionColors.surface1,
+        radius: itemSpec.regionStyle.border.cornerRadius,
+        margin: EdgeInsets.symmetric(
+          horizontal: style.elementMargin,
+          vertical: (style.elementMargin * 0.5).clamp(2.0, 10.0),
         ),
-        child: Stack(
-          children: [
-            ListTile(
-              selected: isSelected,
-              leading: app.iconUrl != null
-                  ? CachedNetworkImage(
-                      imageUrl: app.iconUrl!,
-                      width: 40,
-                      height: 40,
-                      placeholder: (context, url) => const SizedBox(
-                        width: 40,
-                        height: 40,
-                        child: Center(child: Icon(Icons.downloading, size: 20, color: Colors.grey)),
-                      ),
-                      errorWidget: (context, url, error) {
-                        debugPrint('Failed to load icon for ${app.name}: $error');
-                        return const Icon(Icons.broken_image, size: 40, color: Colors.redAccent);
-                      },
-                    )
-                  : const Icon(Icons.public, size: 40),
-              title: Row(
-                children: [
-                  Flexible(
-                    child: Text(
-                      app.name,
-                      style: const TextStyle(fontWeight: FontWeight.bold),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  if (version != null && state.settings.listViewShowVersion)
-                    Padding(
-                      padding: const EdgeInsets.only(left: 8.0),
-                      child: Text(version, style: const TextStyle(fontSize: 12, color: Colors.grey)),
-                    ),
-                ],
-              ),
-              subtitle: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (state.settings.listViewShowDescription)
-                    hasDetails
-                        ? Text(app.summary, maxLines: 2, overflow: TextOverflow.ellipsis)
-                        : const Text(
-                            'Fetching details...',
-                            style: TextStyle(color: Colors.grey, fontStyle: FontStyle.italic),
-                          ),
-                  if (state.settings.listViewShowAppId)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4.0),
-                      child: Text(app.flatpakAppId, style: const TextStyle(fontSize: 12, color: Colors.grey)),
-                    ),
-                ],
-              ),
-              trailing: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  if (app.categories.isNotEmpty && state.settings.listViewShowCategory)
-                    Text(app.categories.first, style: const TextStyle(fontSize: 11, color: Colors.grey)),
-                  if (size != null && state.settings.listViewShowSize)
-                    Text('download size: $size', style: const TextStyle(fontSize: 11, color: Colors.grey)),
-                  if (dateStr != null && state.settings.listViewShowDate) Text(dateStr, style: const TextStyle(fontSize: 11, color: Colors.grey)),
-                ],
-              ),
-              onTap: () {
-                if (state.handleItemTap(app.flatpakAppId, toggleSelectionWhenDisabled: false)) {
-                  if (!app.isInstalled || !state.isAppLaunching(app.flatpakAppId)) {
-                    onAppMainAction?.call(app);
-                  }
-                }
-              },
-            ),
-            if (app.isInstalled) const Positioned(bottom: 4, left: 4, child: Icon(Icons.check_circle, size: 16, color: Colors.green)),
-          ],
-        ),
+        shadowScale: isSelected ? 1.15 : 0.7,
+        glossScale: 0.45,
+        child: Material(type: MaterialType.transparency, child: tileStack),
       ),
     );
   }
@@ -524,6 +568,9 @@ class _RemoteIconItem extends StatelessWidget {
     final isSelected = state.selectedAppId == app.flatpakAppId;
     final bool isLaunching = app.isInstalled && state.isAppLaunching(app.flatpakAppId);
     final String? version = app.currentReleaseVersion;
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final customColors = theme.extension<AppCustomThemeColors>();
 
     final backgroundColor = _resolveItemBackgroundColor(
       context,
@@ -531,10 +578,114 @@ class _RemoteIconItem extends StatelessWidget {
       isInstalled: app.isInstalled,
       isCard: false,
     );
+    final itemSpec = ViewItemVisualSpec.resolve(
+      context,
+      region: isSelected ? ThemeRegionId.iconItemSelected : ThemeRegionId.iconItem,
+      isSelected: isSelected,
+      installedTintOverride: app.isInstalled ? backgroundColor : null,
+    );
+    final iconRadius = itemSpec.useStyledSurface ? itemSpec.resolvedRadius : 8.0;
+    final Color titleColor = itemSpec.titleColor;
+    final Color metaColor = itemSpec.metaColor;
+
+    final tileContent = Stack(
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(8.0),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.start, // Align from top to bottom
+            crossAxisAlignment: CrossAxisAlignment.center, // Force horizontal centering
+            children: [
+              // Fixed height container for top labels ensures the icon is always perfectly aligned vertically.
+              SizedBox(
+                height: 28 * textScale,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    if (app.categories.isNotEmpty && state.settings.iconViewShowCategory)
+                      Text(
+                        app.categories.first,
+                        style: TextStyle(fontSize: 9, color: metaColor),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    if (version != null && state.settings.iconViewShowVersion)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2.0),
+                        child: Text(
+                          version,
+                          style: TextStyle(fontSize: 9, color: metaColor),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+
+              const SizedBox(height: 6),
+
+              if (app.iconUrl != null)
+                CachedNetworkImage(
+                  imageUrl: app.iconUrl!,
+                  width: 48,
+                  height: 48,
+                  placeholder: (context, url) => SizedBox(
+                    width: 48,
+                    height: 48,
+                    child: Center(child: Icon(Icons.downloading, size: 24, color: metaColor)),
+                  ),
+                  errorWidget: (context, url, error) => Icon(Icons.broken_image, size: 48, color: metaColor),
+                )
+              else
+                Icon(Icons.public, size: 48, color: metaColor),
+
+              const SizedBox(height: 8),
+
+              // Fill remaining space, aligning text to the top so multi-line wrapping doesn't shift the icon layout.
+              Expanded(
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  child: Text(
+                    app.name,
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: titleColor),
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (app.isInstalled) const Positioned(bottom: 4, left: 4, child: Icon(Icons.check_circle, size: 16, color: Colors.green)),
+      ],
+    );
+
+    final Widget decoratedTile = itemSpec.shouldDecorateIcon && itemSpec.useStyledSurface
+        ? StyledSurface(
+            regionStyle: itemSpec.regionStyle,
+            regionColors: itemSpec.regionColors,
+            color: itemSpec.regionColors.surface1,
+            radius: itemSpec.regionStyle.border.cornerRadius,
+            shadowScale: isSelected ? 0.55 : 0.25,
+            glossScale: 0.45,
+            child: tileContent,
+          )
+        : Ink(
+            decoration: backgroundColor != null
+                ? BoxDecoration(
+                    color: backgroundColor,
+                    borderRadius: BorderRadius.circular(iconRadius),
+                    border: isSelected ? Border.all(color: customColors?.accentColor ?? cs.primary, width: 1.0) : null,
+                  )
+                : null,
+            child: tileContent,
+          );
 
     return LaunchingItemOverlay(
       isLaunching: isLaunching,
-      borderRadius: 8.0,
+      borderRadius: iconRadius,
       child: InkWell(
         onTap: () {
           if (state.handleItemTap(app.flatpakAppId)) {
@@ -543,89 +694,8 @@ class _RemoteIconItem extends StatelessWidget {
             }
           }
         },
-        borderRadius: BorderRadius.circular(8.0),
-        child: Ink(
-          decoration: backgroundColor != null
-              ? BoxDecoration(
-                  color: backgroundColor,
-                  borderRadius: BorderRadius.circular(8.0),
-                  border: isSelected ? Border.all(color: Theme.of(context).colorScheme.primary, width: 1.0) : null,
-                )
-              : null,
-          child: Stack(
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(8.0),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.start, // Align from top to bottom
-                  crossAxisAlignment: CrossAxisAlignment.center, // Force horizontal centering
-                  children: [
-                    // Fixed height container for top labels ensures the icon is always perfectly aligned vertically.
-                    SizedBox(
-                      height: 28 * textScale,
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: [
-                          if (app.categories.isNotEmpty && state.settings.iconViewShowCategory)
-                            Text(
-                              app.categories.first,
-                              style: const TextStyle(fontSize: 9, color: Colors.grey),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          if (version != null && state.settings.iconViewShowVersion)
-                            Padding(
-                              padding: const EdgeInsets.only(top: 2.0),
-                              child: Text(
-                                version,
-                                style: const TextStyle(fontSize: 9, color: Colors.grey),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-
-                    const SizedBox(height: 6),
-
-                    if (app.iconUrl != null)
-                      CachedNetworkImage(
-                        imageUrl: app.iconUrl!,
-                        width: 48,
-                        height: 48,
-                        placeholder: (context, url) => const SizedBox(
-                          width: 48,
-                          height: 48,
-                          child: Center(child: Icon(Icons.downloading, size: 24, color: Colors.grey)),
-                        ),
-                        errorWidget: (context, url, error) => const Icon(Icons.broken_image, size: 48, color: Colors.grey),
-                      )
-                    else
-                      const Icon(Icons.public, size: 48, color: Colors.grey),
-
-                    const SizedBox(height: 8),
-
-                    // Fill remaining space, aligning text to the top so multi-line wrapping doesn't shift the icon layout.
-                    Expanded(
-                      child: Align(
-                        alignment: Alignment.topCenter,
-                        child: Text(
-                          app.name,
-                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500),
-                          textAlign: TextAlign.center,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (app.isInstalled) const Positioned(bottom: 4, left: 4, child: Icon(Icons.check_circle, size: 16, color: Colors.green)),
-            ],
-          ),
-        ),
+        borderRadius: BorderRadius.circular(iconRadius),
+        child: decoratedTile,
       ),
     );
   }
@@ -672,7 +742,7 @@ class _RemoteGridView extends StatelessWidget {
         final idx = apps.indexWhere((a) => a.flatpakAppId == state.selectedAppId);
         if (idx != -1) {
           selectedItemIndex = idx;
-          selectedTarget = GridSelectedTarget(itemIndex: idx, topPadding: 16.0);
+          selectedTarget = GridSelectedTarget(itemIndex: idx, topPadding: 8.0);
         }
       }
     }
@@ -687,7 +757,7 @@ class _RemoteGridView extends StatelessWidget {
       childAspectRatio: 3 / 2,
       crossAxisSpacing: 8,
       mainAxisSpacing: 8,
-      horizontalPadding: 16.0,
+      horizontalPadding: 8.0,
       scrollToSelectedListenable: state.scrollToSelectedRequest,
       animateScrollToSelected: state.settings.animateScrollToSelected,
       selectedTarget: selectedTarget,
@@ -701,7 +771,7 @@ class _RemoteGridView extends StatelessWidget {
                   child: CategorySectionHeader(category: groups[g].category, count: groups[g].apps.length),
                 ),
                 SliverPadding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                  padding: const EdgeInsets.symmetric(horizontal: 8.0),
                   sliver: SliverGrid.builder(
                     gridDelegate: gridDelegate,
                     itemCount: groups[g].apps.length,
@@ -721,7 +791,7 @@ class _RemoteGridView extends StatelessWidget {
 
         return GridView.builder(
           controller: state.scrollController,
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(8.0),
           gridDelegate: gridDelegate,
           itemCount: apps.length,
           itemBuilder: (context, index) => _RemoteGridCard(
@@ -751,131 +821,163 @@ class _RemoteGridCard extends StatelessWidget {
     final String? size = app.size;
     final String? dateStr = _formatReleaseDate(app.currentReleaseDate);
     final String? version = app.currentReleaseVersion;
+    final customColors = Theme.of(context).extension<AppCustomThemeColors>();
+    final itemBg = _resolveItemBackgroundColor(context, isSelected: isSelected, isInstalled: app.isInstalled, isCard: true);
+    final itemSpec = ViewItemVisualSpec.resolve(
+      context,
+      region: isSelected ? ThemeRegionId.gridItemSelected : ThemeRegionId.gridItem,
+      isSelected: isSelected,
+      installedTintOverride: app.isInstalled ? itemBg : null,
+    );
+    final style = itemSpec.style;
+    final Color titleColor = itemSpec.titleColor;
+    final Color descColor = itemSpec.descColor;
+    final Color metaColor = itemSpec.metaColor;
+    final cardRadius = itemSpec.useStyledSurface ? itemSpec.resolvedRadius : 12.0;
+    final cardPadding = style.isDefault ? 12.0 : style.internalPadding.clamp(6.0, 16.0);
 
-    return LaunchingItemOverlay(
-      isLaunching: isLaunching,
-      borderRadius: 12.0,
-      child: Card(
-        elevation: isSelected ? 4 : 1,
-        color: _resolveItemBackgroundColor(context, isSelected: isSelected, isInstalled: app.isInstalled, isCard: true),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: isSelected
-              ? BorderSide(color: Theme.of(context).primaryColor, width: 1.0)
-              : const BorderSide(color: Color.fromARGB(100, 166, 166, 166), width: 1.0),
-        ),
-        child: InkWell(
-          onTap: () {
-            if (state.handleItemTap(app.flatpakAppId)) {
-              if (!app.isInstalled || !state.isAppLaunching(app.flatpakAppId)) {
-                onAppMainAction?.call(app);
-              }
-            }
-          },
-          borderRadius: BorderRadius.circular(12),
-          child: Stack(
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(12.0),
-                child: Column(
+    final cardBody = InkWell(
+      onTap: () {
+        if (state.handleItemTap(app.flatpakAppId)) {
+          if (!app.isInstalled || !state.isAppLaunching(app.flatpakAppId)) {
+            onAppMainAction?.call(app);
+          }
+        }
+      },
+      borderRadius: BorderRadius.circular(cardRadius),
+      child: Stack(
+        children: [
+          Padding(
+            padding: EdgeInsets.all(cardPadding),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (app.iconUrl != null)
-                          CachedNetworkImage(
-                            imageUrl: app.iconUrl!,
-                            width: 48,
-                            height: 48,
-                            placeholder: (context, url) => const SizedBox(
-                              width: 48,
-                              height: 48,
-                              child: Center(child: Icon(Icons.downloading, size: 24, color: Colors.grey)),
-                            ),
-                            errorWidget: (context, url, error) {
-                              debugPrint('Failed to load icon for ${app.name} (${app.iconUrl}): $error');
-                              return const Icon(Icons.broken_image, size: 48, color: Colors.redAccent);
-                            },
-                          )
-                        else
-                          const Icon(Icons.public, size: 48, color: Colors.grey),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: [
-                              if (state.settings.gridViewShowCategory)
-                                Text(
-                                  app.categories.isNotEmpty ? app.categories.first : 'Remote',
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.normal,
-                                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                                  ),
-                                  textAlign: TextAlign.right,
-                                ),
-                              if (size != null && state.settings.gridViewShowSize)
-                                Text(
-                                  'Package size: $size',
-                                  style: TextStyle(fontSize: 10, color: Theme.of(context).colorScheme.onSurfaceVariant),
-                                  textAlign: TextAlign.right,
-                                ),
-                              if (dateStr != null && state.settings.gridViewShowDate)
-                                Text(
-                                  dateStr,
-                                  style: TextStyle(fontSize: 10, color: Theme.of(context).colorScheme.onSurfaceVariant),
-                                  textAlign: TextAlign.right,
-                                ),
-                            ],
-                          ),
+                    if (app.iconUrl != null)
+                      CachedNetworkImage(
+                        imageUrl: app.iconUrl!,
+                        width: 48,
+                        height: 48,
+                        placeholder: (context, url) => SizedBox(
+                          width: 48,
+                          height: 48,
+                          child: Center(child: Icon(Icons.downloading, size: 24, color: metaColor)),
                         ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            app.name,
-                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        if (version != null && state.settings.gridViewShowVersion)
-                          Padding(
-                            padding: const EdgeInsets.only(left: 6.0),
-                            child: Text(version, style: const TextStyle(fontSize: 12, color: Colors.grey)),
-                          ),
-                      ],
-                    ),
-                    if (state.settings.gridViewShowAppId)
-                      Text(
-                        app.flatpakAppId,
-                        style: const TextStyle(fontSize: 11, color: Colors.grey),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    const SizedBox(height: 8),
+                        errorWidget: (context, url, error) {
+                          debugPrint('Failed to load icon for ${app.name} (${app.iconUrl}): $error');
+                          return const Icon(Icons.broken_image, size: 48, color: Colors.redAccent);
+                        },
+                      )
+                    else
+                      Icon(Icons.public, size: 48, color: metaColor),
+                    const SizedBox(width: 8),
                     Expanded(
-                      child: Text(
-                        hasDetails ? app.summary : 'Fetching details...',
-                        style: TextStyle(
-                          fontStyle: FontStyle.italic,
-                          fontSize: 12,
-                          color: hasDetails ? Theme.of(context).colorScheme.onSurfaceVariant : Colors.grey,
-                        ),
-                        overflow: TextOverflow.fade,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          if (state.settings.gridViewShowCategory)
+                            Text(
+                              app.categories.isNotEmpty ? app.categories.first : 'Remote',
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.normal,
+                                color: metaColor,
+                              ),
+                              textAlign: TextAlign.right,
+                            ),
+                          if (size != null && state.settings.gridViewShowSize)
+                            Text(
+                              'Package size: $size',
+                              style: TextStyle(fontSize: 10, color: metaColor),
+                              textAlign: TextAlign.right,
+                            ),
+                          if (dateStr != null && state.settings.gridViewShowDate)
+                            Text(
+                              dateStr,
+                              style: TextStyle(fontSize: 10, color: metaColor),
+                              textAlign: TextAlign.right,
+                            ),
+                        ],
                       ),
                     ),
                   ],
                 ),
-              ),
-              if (app.isInstalled) const Positioned(bottom: 8, left: 8, child: Icon(Icons.check_circle, size: 16, color: Colors.green)),
-            ],
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        app.name,
+                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: titleColor),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    if (version != null && state.settings.gridViewShowVersion)
+                      Padding(
+                        padding: const EdgeInsets.only(left: 6.0),
+                        child: Text(version, style: TextStyle(fontSize: 12, color: metaColor)),
+                      ),
+                  ],
+                ),
+                if (state.settings.gridViewShowAppId)
+                  Text(
+                    app.flatpakAppId,
+                    style: TextStyle(fontSize: 11, color: metaColor),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                const SizedBox(height: 8),
+                Expanded(
+                  child: Text(
+                    hasDetails ? app.summary : 'Fetching details...',
+                    style: TextStyle(
+                      fontStyle: FontStyle.italic,
+                      fontSize: 12,
+                      color: hasDetails ? descColor : metaColor,
+                    ),
+                    overflow: TextOverflow.fade,
+                  ),
+                ),
+              ],
+            ),
           ),
+          if (app.isInstalled) const Positioned(bottom: 8, left: 8, child: Icon(Icons.check_circle, size: 16, color: Colors.green)),
+        ],
+      ),
+    );
+
+    if (!itemSpec.useStyledSurface) {
+      return LaunchingItemOverlay(
+        isLaunching: isLaunching,
+        borderRadius: 12.0,
+        child: Card(
+          elevation: isSelected ? 4 : 1,
+          color: itemBg,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: isSelected
+                ? BorderSide(color: customColors?.accentColor ?? Theme.of(context).primaryColor, width: 1.0)
+                : BorderSide(color: customColors?.outlineColor ?? const Color.fromARGB(100, 166, 166, 166), width: 1.0),
+          ),
+          child: cardBody,
         ),
+      );
+    }
+
+    return LaunchingItemOverlay(
+      isLaunching: isLaunching,
+      borderRadius: cardRadius,
+      child: StyledSurface(
+        regionStyle: itemSpec.regionStyle,
+        regionColors: itemSpec.regionColors,
+        color: itemSpec.regionColors.surface1,
+        radius: itemSpec.regionStyle.border.cornerRadius,
+        shadowScale: isSelected ? 1.25 : 0.8,
+        glossScale: 0.55,
+        child: Material(type: MaterialType.transparency, child: cardBody),
       ),
     );
   }

@@ -4,6 +4,8 @@ import 'package:url_launcher/url_launcher.dart';
 import '../components/app_scrollbar.dart';
 import '../components/remote_statistics_tab.dart';
 import '../components/research_app_button.dart';
+import '../components/styled_dialog_shell.dart';
+import '../models/app_color_theme.dart';
 import '../models/app_settings.dart';
 import '../models/flatpak_remote_app.dart';
 import '../services/flathub_service.dart';
@@ -53,28 +55,17 @@ class _RemoteAppDetailsDialogState extends State<RemoteAppDetailsDialog> {
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.of(context).size;
-    return Dialog(
-      child: SizedBox(
-        width: size.width * 0.8,
-        height: size.height * 0.8,
-        child: DefaultTabController(
-          length: 4,
-          child: Column(
-            children: [
-              // --- Header ---
-              Padding(
-                padding: const EdgeInsets.only(top: 8.0, right: 8.0, left: 16.0),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text('App Details', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                    IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(context)),
-                  ],
-                ),
-              ),
-              // --- App Info Header ---
-              Padding(
-                padding: const EdgeInsets.only(left: 16.0, right: 16.0, bottom: 16.0),
+    return StyledDialogShell(
+      title: 'App Details',
+      width: size.width * 0.8,
+      height: size.height * 0.8,
+      child: DefaultTabController(
+        length: 4,
+        child: Column(
+          children: [
+            // --- App Info Header ---
+            Padding(
+              padding: const EdgeInsets.only(top: 12.0, left: 16.0, right: 16.0, bottom: 16.0),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -126,10 +117,8 @@ class _RemoteAppDetailsDialogState extends State<RemoteAppDetailsDialog> {
                 ),
               ),
               // --- Tab Navigation ---
-              TabBar(
-                labelColor: Theme.of(context).colorScheme.onSurface,
-                unselectedLabelColor: Theme.of(context).colorScheme.onSurfaceVariant,
-                tabs: const [
+              const StyledPopupTabBar(
+                tabs: [
                   Tab(text: 'Details'),
                   Tab(text: 'Screenshots'),
                   Tab(text: 'Online Data'),
@@ -177,8 +166,10 @@ class _RemoteAppDetailsDialogState extends State<RemoteAppDetailsDialog> {
                         CustomActionButton(
                           icon: Icons.exit_to_app,
                           label: 'Close',
-                          color: Theme.of(context).brightness == Brightness.dark ? Colors.grey[800]! : Colors.grey[300]!,
-                          textColor: Theme.of(context).colorScheme.onSurface,
+                          color: Theme.of(context).extension<AppCustomThemeColors>()?.buttonNormal ??
+                              (Theme.of(context).brightness == Brightness.dark ? Colors.grey[800]! : Colors.grey[300]!),
+                          textColor: Theme.of(context).extension<AppCustomThemeColors>()?.buttonText ??
+                              Theme.of(context).colorScheme.onSurface,
                           onPressed: () => Navigator.pop(context),
                         ),
                       ],
@@ -186,8 +177,7 @@ class _RemoteAppDetailsDialogState extends State<RemoteAppDetailsDialog> {
                   },
                 ),
               ),
-            ],
-          ),
+          ],
         ),
       ),
     );

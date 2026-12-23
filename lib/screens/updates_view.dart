@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import '../components/scroll_to_selected_list.dart';
+import '../components/styled_surface.dart';
+import '../models/app_color_theme.dart';
+import '../models/theme_surface_spec.dart';
 import '../state/home_state.dart';
 import '../screens/app_icon.dart';
 
@@ -108,53 +111,92 @@ class UpdatesView extends StatelessWidget {
             final app = updates[index];
             final bool isEol = app.eolMessage != null;
             final bool isSelected = state.selectedAppId == app.uniqueId;
+            final theme = Theme.of(context);
+            final cs = theme.colorScheme;
+            final customColors = theme.extension<AppCustomThemeColors>();
+            final itemSpec = ViewItemVisualSpec.resolve(
+              context,
+              region: isSelected ? ThemeRegionId.listItemSelected : ThemeRegionId.listItem,
+              isSelected: isSelected,
+            );
+            final style = itemSpec.style;
+            final Color titleColor = itemSpec.titleColor;
+            final Color subColor = itemSpec.metaColor;
 
             final String actionText;
             final Color actionColor;
             if (isEol) {
               if (app.eolRebaseId != null) {
                 actionText = 'Migrate';
-                actionColor = Colors.orange;
+                actionColor = isSelected ? titleColor : Colors.orange;
               } else {
                 actionText = 'Uninstall';
-                actionColor = Colors.red;
+                actionColor = isSelected ? titleColor : Colors.red;
               }
             } else {
               actionText = 'Update';
-              actionColor = Colors.green;
+              actionColor = isSelected ? titleColor : Colors.green;
             }
 
-            return Card(
-              key: index == selectedIndex ? selectedItemKey : null,
-              margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              color: isSelected ? Theme.of(context).colorScheme.inversePrimary : null,
-              child: ListTile(
-                onTap: () => state.selectApp(app.uniqueId),
-                selected: isSelected,
-                leading: AppIcon(iconPath: app.iconPath, size: 40),
-                title: Text(app.name, style: const TextStyle(fontWeight: FontWeight.bold)),
-                subtitle: isEol
-                    ? Text('⚠️ ${app.eolMessage}', style: const TextStyle(color: Colors.deepOrange))
-                    : Text('New Version: ${app.version}\nBranch: ${app.branch}'),
-                trailing: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text.rich(
-                      TextSpan(
-                        children: [
-                          const TextSpan(text: 'Action: '),
-                          TextSpan(
-                            text: actionText,
-                            style: TextStyle(fontWeight: FontWeight.bold, color: actionColor),
-                          ),
-                        ],
-                      ),
+            final tile = ListTile(
+              onTap: () => state.selectApp(app.uniqueId),
+              selected: isSelected,
+              leading: AppIcon(iconPath: app.iconPath, size: 40),
+              title: Text(app.name, style: TextStyle(fontWeight: FontWeight.bold, color: titleColor)),
+              subtitle: isEol
+                  ? Text(
+                      'EOL: ${app.eolMessage}',
+                      style: TextStyle(color: isSelected ? titleColor : Colors.deepOrange),
+                    )
+                  : Text(
+                      'New Version: ${app.version}\nBranch: ${app.branch}',
+                      style: TextStyle(color: subColor),
                     ),
-                  ],
-                ),
-                isThreeLine: true,
+              trailing: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text.rich(
+                    TextSpan(
+                      style: TextStyle(color: subColor),
+                      children: [
+                        const TextSpan(text: 'Action: '),
+                        TextSpan(
+                          text: actionText,
+                          style: TextStyle(fontWeight: FontWeight.bold, color: actionColor),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
+              isThreeLine: true,
+            );
+
+            if (!itemSpec.useStyledSurface) {
+              return Card(
+                key: index == selectedIndex ? selectedItemKey : null,
+                margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                color: isSelected
+                    ? (customColors?.selectedItemBackground ?? cs.primaryContainer)
+                    : customColors?.cardBackground,
+                child: tile,
+              );
+            }
+
+            return StyledSurface(
+              key: index == selectedIndex ? selectedItemKey : null,
+              regionStyle: itemSpec.regionStyle,
+              regionColors: itemSpec.regionColors,
+              color: itemSpec.regionColors.surface1,
+              radius: itemSpec.regionStyle.border.cornerRadius,
+              margin: EdgeInsets.symmetric(
+                horizontal: (style.elementMargin * 1.5).clamp(8.0, 20.0),
+                vertical: style.elementMargin.clamp(4.0, 12.0),
+              ),
+              shadowScale: isSelected ? 1.1 : 0.7,
+              glossScale: 0.45,
+              child: Material(type: MaterialType.transparency, child: tile),
             );
           },
         );

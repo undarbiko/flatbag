@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:flatbag/components/app_dropdown.dart';
 import 'package:flatbag/components/app_scrollbar.dart';
+import 'package:flatbag/components/app_search_field.dart';
 
 void main() {
   testWidgets('shows AppScrollbar immediately when list overflows and hides it when items fit', (
@@ -131,7 +132,7 @@ void main() {
       ),
     );
 
-    expect(find.byType(InputDecorator), findsOneWidget);
+    expect(find.byType(AppLabeledFieldFrame), findsOneWidget);
     expect(find.text('Category'), findsOneWidget);
     expect(find.text('All'), findsOneWidget);
 

@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import '../components/selected_app_header_title.dart';
+import '../components/styled_surface.dart';
+import '../models/app_color_theme.dart';
+import '../models/app_style_theme.dart';
 import '../models/flatpak_remote_app.dart';
+import '../models/theme_surface_spec.dart';
 import 'custom_action_button.dart';
 import '../main.dart'; // Import to access SemanticColors
 
@@ -25,13 +29,24 @@ class RemoteActionsPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final bool isInstalled = selectedApp?.isInstalled ?? false;
     final semanticColors = Theme.of(context).extension<SemanticColors>()!;
+    final customColors = Theme.of(context).extension<AppCustomThemeColors>();
+    final style = AppStyleThemeData.of(context);
+    final regionColors = AppCustomThemeColors.resolveForContext(context, ThemeRegionId.actionsBar);
+    final effectiveRegionColors = (customColors == null && selectedApp == null)
+        ? regionColors.copyWith(
+            surface1: Theme.of(context).brightness == Brightness.dark ? Colors.grey[800]! : Colors.grey[300]!,
+          )
+        : regionColors;
+    final vPad = style.isDefault ? 8.0 : (style.internalPadding * 0.75).clamp(4.0, 14.0);
+    final gap = style.isDefault ? 8.0 : style.elementMargin.clamp(4.0, 14.0);
 
-    return Container(
+    return StyledRegionBox(
+      region: ThemeRegionId.actionsBar,
+      regionColorsOverride: effectiveRegionColors,
       width: double.infinity,
-      color: selectedApp != null
-          ? Theme.of(context).colorScheme.inversePrimary
-          : (Theme.of(context).brightness == Brightness.dark ? Colors.grey[800] : Colors.grey[300]),
-      padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+      padding: EdgeInsets.symmetric(horizontal: 16.0, vertical: vPad),
+      showShadow: false,
+      showGloss: false,
       child: Row(
         children: [
           Expanded(
@@ -40,14 +55,12 @@ class RemoteActionsPanel extends StatelessWidget {
               children: [
                 SelectedAppHeaderTitle(
                   title: selectedApp?.name ?? 'No App Selected',
-                  color: selectedApp != null
-                      ? Theme.of(context).colorScheme.onSurface
-                      : Theme.of(context).colorScheme.onSurfaceVariant,
+                  color: selectedApp != null ? regionColors.text : regionColors.subText,
                   onTap: selectedApp != null ? onAppNameTap : null,
                 ),
                 Text(
                   selectedApp?.summary ?? "Select an app from the list",
-                  style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                  style: TextStyle(fontSize: 12, color: regionColors.subText),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -60,7 +73,7 @@ class RemoteActionsPanel extends StatelessWidget {
             color: semanticColors.successButton,
             onPressed: isInstalled ? onExecute : onInstall,
           ),
-          const SizedBox(width: 8),
+          SizedBox(width: gap),
           CustomActionButton(icon: Icons.info_outline, label: 'Details', color: semanticColors.infoButton, onPressed: onDetails),
         ],
       ),

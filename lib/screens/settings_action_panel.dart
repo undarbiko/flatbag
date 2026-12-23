@@ -1,5 +1,11 @@
 import 'package:flutter/material.dart';
+import '../components/styled_surface.dart';
+import '../main.dart';
+import '../models/app_color_theme.dart';
+import '../models/app_style_theme.dart';
+import '../models/theme_surface_spec.dart';
 import '../state/home_state.dart';
+import 'custom_action_button.dart';
 
 /// A contextual action panel that provides options to apply, cancel, or restore application settings.
 class SettingsActionPanel extends StatelessWidget {
@@ -21,11 +27,19 @@ class SettingsActionPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bool hasChanges = state.settingsHasChanges;
+    final theme = Theme.of(context);
+    final semanticColors = theme.extension<SemanticColors>();
+    final customColors = theme.extension<AppCustomThemeColors>();
+    final style = AppStyleThemeData.of(context);
+    final vPad = style.isDefault ? 8.0 : (style.internalPadding * 0.75).clamp(4.0, 14.0);
+    final gap = style.isDefault ? 8.0 : style.elementMargin.clamp(4.0, 14.0);
 
-    return Container(
+    return StyledRegionBox(
+      region: ThemeRegionId.actionsBar,
       width: double.infinity,
-      color: Theme.of(context).colorScheme.inversePrimary,
-      padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+      padding: EdgeInsets.symmetric(horizontal: 16.0, vertical: vPad),
+      showShadow: false,
+      showGloss: false,
       child: Row(
         children: [
           Expanded(
@@ -33,57 +47,50 @@ class SettingsActionPanel extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  "Settings",
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Theme.of(context).colorScheme.onSurface),
+                  'Settings',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                    color: customColors?.actionBarTitleText ?? theme.colorScheme.onSurface,
+                  ),
                 ),
-                Text("Configure application behavior", style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                Text(
+                  'Configure application behavior',
+                  style: TextStyle(fontSize: 12, color: customColors?.actionBarSubtitleText ?? theme.colorScheme.onSurfaceVariant),
+                ),
               ],
             ),
           ),
-          _buildActionButton(context, icon: Icons.info_outline, label: 'About', color: const Color(0xFF86B0FF), onPressed: onAbout),
-          const SizedBox(width: 8),
-          _buildActionButton(context, icon: Icons.restore, label: 'Restore Defaults', color: const Color(0xFFFF994A), onPressed: onRestore),
-          const SizedBox(width: 8),
-          _buildActionButton(
-            context,
+          CustomActionButton(
+            icon: Icons.info_outline,
+            label: 'About',
+            color: semanticColors?.infoButton ?? const Color(0xFF86B0FF),
+            onPressed: onAbout,
+          ),
+          SizedBox(width: gap),
+          CustomActionButton(
+            icon: Icons.restore,
+            label: 'Restore Defaults',
+            color: semanticColors?.warningButton ?? const Color(0xFFFF994A),
+            onPressed: onRestore,
+          ),
+          SizedBox(width: gap),
+          CustomActionButton(
             icon: Icons.cancel_outlined,
             label: 'Cancel',
-            color: Theme.of(context).brightness == Brightness.dark ? Colors.grey[800]! : Colors.grey[300]!,
-            textColor: Theme.of(context).colorScheme.onSurface,
+            color: customColors?.buttonNormal ?? (theme.brightness == Brightness.dark ? Colors.grey[800]! : Colors.grey[300]!),
+            textColor: customColors?.buttonText ?? theme.colorScheme.onSurface,
             onPressed: hasChanges ? onCancel : null,
           ),
-          const SizedBox(width: 8),
-          _buildActionButton(context, icon: Icons.check, label: 'Apply', color: const Color(0xFF7AE190), onPressed: hasChanges ? onApply : null),
+          SizedBox(width: gap),
+          CustomActionButton(
+            icon: Icons.check,
+            label: 'Apply',
+            color: semanticColors?.successButton ?? const Color(0xFF7AE190),
+            onPressed: hasChanges ? onApply : null,
+          ),
         ],
       ),
-    );
-  }
-
-  Widget _buildActionButton(
-    BuildContext context, {
-    required IconData icon,
-    required String label,
-    required Color color,
-    Color? textColor,
-    required VoidCallback? onPressed,
-  }) {
-    return ElevatedButton.icon(
-      icon: Icon(icon, size: 20),
-      label: Text(label),
-      style: ButtonStyle(
-        elevation: MaterialStateProperty.resolveWith((states) => states.contains(MaterialState.disabled) ? 0.0 : 3.0),
-        shadowColor: MaterialStateProperty.all(Colors.black),
-        side: MaterialStateProperty.resolveWith(
-          (states) => BorderSide(color: states.contains(MaterialState.disabled) ? Colors.grey[400]! : Colors.black45, width: 1.0),
-        ),
-        backgroundColor: MaterialStateProperty.resolveWith(
-          (states) => states.contains(MaterialState.disabled)
-              ? (Theme.of(context).brightness == Brightness.dark ? Colors.grey[800] : Colors.grey[200])
-              : color,
-        ),
-        foregroundColor: MaterialStateProperty.all(onPressed != null ? (textColor ?? Colors.black) : Colors.grey),
-      ),
-      onPressed: onPressed,
     );
   }
 }

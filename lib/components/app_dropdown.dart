@@ -1,7 +1,13 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../models/app_color_theme.dart';
+import '../models/app_settings.dart';
+import '../models/app_style_theme.dart';
+import '../models/theme_surface_spec.dart';
 import 'app_scrollbar.dart';
+import 'app_search_field.dart';
+import 'styled_surface.dart';
 
 /// Immutable option entry rendered inside an [AppDropdown] menu.
 class AppDropdownOption<T> {
@@ -168,11 +174,6 @@ class _AppDropdownState<T> extends State<AppDropdown<T>> {
     const double verticalGap = 2.0;
 
     final double resolvedItemHeight = _effectiveItemHeight(context);
-    final double resolvedMenuWidth = math.min(
-      overlaySize.width - viewportMargin * 2,
-      widget.menuWidth ?? math.max(triggerSize.width, widget.minMenuWidth ?? triggerSize.width),
-    );
-
     final double headerAllowance = widget.pinnedHeaderBuilder != null ? widget.pinnedHeaderHeight : 0.0;
     final double naturalContentHeight = headerAllowance + widget.items.length * resolvedItemHeight + 2.0;
 
@@ -189,6 +190,22 @@ class _AppDropdownState<T> extends State<AppDropdown<T>> {
       math.min(widget.maxMenuHeight, availableVertical),
     );
     final double actualMenuHeight = math.min(naturalContentHeight, effectiveMaxMenuHeight);
+    final bool willNeedScroll = (widget.items.length * resolvedItemHeight) > (effectiveMaxMenuHeight - headerAllowance - 2.0) + 0.5;
+
+    final double measuredMenuWidth = widget.menuWidth ??
+        _measureIntrinsicMenuWidth(
+          context,
+          includeScrollbar: willNeedScroll,
+        );
+    final double desiredWidth = widget.menuWidth ??
+        math.max(
+          math.max(triggerSize.width, widget.minMenuWidth ?? 0.0),
+          measuredMenuWidth,
+        );
+    final double resolvedMenuWidth = math.min(
+      overlaySize.width - viewportMargin * 2,
+      desiredWidth,
+    );
 
     final double desiredLeft = widget.alignMenuRight
         ? triggerOffset.dx + triggerSize.width - resolvedMenuWidth
@@ -230,6 +247,50 @@ class _AppDropdownState<T> extends State<AppDropdown<T>> {
     setState(() => _isOpen = true);
   }
 
+  /// Measures the intrinsic width required to display the widest option label and optional
+  /// `trailingText` without truncation, accounting for row chrome and an active scrollbar.
+  double _measureIntrinsicMenuWidth(BuildContext context, {required bool includeScrollbar}) {
+    final textScaler = MediaQuery.textScalerOf(context);
+    final direction = Directionality.of(context);
+    final scrollbarAllowance = includeScrollbar ? AppTheme.scrollbarConfig.value.width + 2.0 : 0.0;
+    // Horizontal padding (20) + selection indicator + gap (18) + border/safety margin (8).
+    const double rowChrome = 46.0;
+    double maxRowWidth = 0.0;
+
+    for (final option in widget.items) {
+      final labelPainter = TextPainter(
+        text: TextSpan(
+          text: option.label,
+          style: TextStyle(fontSize: widget.fontSize, fontWeight: FontWeight.w600),
+        ),
+        maxLines: 1,
+        textDirection: direction,
+        textScaler: textScaler,
+      )..layout();
+
+      double trailingWidth = 0.0;
+      if (option.trailingText != null && option.trailingText!.isNotEmpty) {
+        final trailingPainter = TextPainter(
+          text: TextSpan(
+            text: option.trailingText,
+            style: TextStyle(fontSize: (widget.fontSize - 1.5).clamp(9.0, 20.0)),
+          ),
+          maxLines: 1,
+          textDirection: direction,
+          textScaler: textScaler,
+        )..layout();
+        trailingWidth = trailingPainter.width + 10.0;
+      }
+
+      final rowWidth = rowChrome + labelPainter.width + trailingWidth + scrollbarAllowance;
+      if (rowWidth > maxRowWidth) {
+        maxRowWidth = rowWidth;
+      }
+    }
+
+    return maxRowWidth;
+  }
+
   void _closeMenu({bool notifyState = true}) {
     final entry = _overlayEntry;
     if (entry == null) return;
@@ -245,7 +306,10 @@ class _AppDropdownState<T> extends State<AppDropdown<T>> {
   }
 
   Widget _buildTriggerRow(ThemeData theme, {required bool expandRow, required double iconSize}) {
-    final fgColor = widget.enabled ? theme.colorScheme.onSurface : theme.colorScheme.onSurface.withValues(alpha: 0.38);
+    final customColors = theme.extension<AppCustomThemeColors>();
+    final fgColor = widget.enabled
+        ? (customColors?.primaryText ?? theme.colorScheme.onSurface)
+        : (customColors?.disabledText.withValues(alpha: 0.65) ?? theme.colorScheme.onSurface.withValues(alpha: 0.38));
     final labelWidget = Text(
       _selectedLabel(),
       overflow: TextOverflow.ellipsis,
@@ -274,27 +338,22 @@ class _AppDropdownState<T> extends State<AppDropdown<T>> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final style = AppStyleThemeData.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final bool expandRow = widget.isExpanded || widget.width != null;
 
     final Widget triggerSurface;
     if (widget.labelText != null) {
-      // Render inside an InputDecorator so toolbar dropdowns keep floating labels aligned with Search fields.
-      final decorated = InputDecorator(
+      // Share AppLabeledFieldFrame with AppSearchField so toolbar controls match height to the pixel.
+      final decorated = AppLabeledFieldFrame(
+        labelText: widget.labelText!,
         isFocused: widget.enabled && _isOpen,
-        isHovering: widget.enabled && _isHovered,
-        decoration: InputDecoration(
-          enabled: widget.enabled,
-          labelText: widget.labelText,
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(widget.borderRadius)),
-          isDense: true,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-          labelStyle: const TextStyle(fontSize: 14),
-          floatingLabelBehavior: FloatingLabelBehavior.always,
-          filled: widget.triggerBackgroundColor != null,
-          fillColor: widget.triggerBackgroundColor,
-        ),
-        child: _buildTriggerRow(theme, expandRow: expandRow, iconSize: 20),
+        isHovered: widget.enabled && _isHovered,
+        enabled: widget.enabled,
+        fillColor: widget.triggerBackgroundColor,
+        borderRadius: widget.borderRadius,
+        contentPadding: const EdgeInsets.only(left: 10, right: 6),
+        child: _buildTriggerRow(theme, expandRow: expandRow, iconSize: 19),
       );
 
       triggerSurface = (widget.width != null || widget.minTriggerWidth != null)
@@ -307,32 +366,76 @@ class _AppDropdownState<T> extends State<AppDropdown<T>> {
             )
           : decorated;
     } else {
-      final defaultBorder =
-          widget.triggerBorderColor ?? theme.colorScheme.outline.withValues(alpha: isDark ? 0.72 : 0.85);
+      final customColors = theme.extension<AppCustomThemeColors>();
+      final defaultBorder = widget.triggerBorderColor ??
+          (customColors?.outlineColor ?? theme.colorScheme.outline.withValues(alpha: isDark ? 0.72 : 0.85));
       final borderColor = !widget.enabled
-          ? theme.colorScheme.outline.withValues(alpha: isDark ? 0.30 : 0.35)
-          : (_isOpen ? theme.colorScheme.primary : defaultBorder);
+          ? (customColors != null
+              ? customColors.outlineColor.withValues(alpha: 0.4)
+              : theme.colorScheme.outline.withValues(alpha: isDark ? 0.30 : 0.35))
+          : (_isOpen ? (customColors?.accentColor ?? theme.colorScheme.primary) : defaultBorder);
 
-      final Color bgColor = !widget.enabled
-          ? theme.colorScheme.onSurface.withValues(alpha: isDark ? 0.04 : 0.03)
-          : _isOpen
-          ? theme.colorScheme.primaryContainer.withValues(alpha: isDark ? 0.25 : 0.35)
-          : _isHovered
-          ? theme.colorScheme.onSurface.withValues(alpha: isDark ? 0.07 : 0.04)
-          : (widget.triggerBackgroundColor ?? Colors.transparent);
+      final Color bgColor;
+      if (customColors != null) {
+        bgColor = !widget.enabled
+            ? customColors.fieldBackground.withValues(alpha: 0.5)
+            : _isOpen
+            ? customColors.selectedItemBackground
+            : _isHovered
+            ? customColors.buttonHover
+            : (widget.triggerBackgroundColor ?? customColors.fieldBackground);
+      } else {
+        bgColor = !widget.enabled
+            ? theme.colorScheme.onSurface.withValues(alpha: isDark ? 0.04 : 0.03)
+            : _isOpen
+            ? theme.colorScheme.primaryContainer.withValues(alpha: isDark ? 0.25 : 0.35)
+            : _isHovered
+            ? theme.colorScheme.onSurface.withValues(alpha: isDark ? 0.07 : 0.04)
+            : (widget.triggerBackgroundColor ?? Colors.transparent);
+      }
 
-      triggerSurface = Container(
-        width: widget.width,
-        height: _effectiveTriggerHeight(context),
-        constraints: widget.minTriggerWidth != null ? BoxConstraints(minWidth: widget.minTriggerWidth!) : null,
-        padding: const EdgeInsets.only(left: 8, right: 4),
-        decoration: BoxDecoration(
-          color: bgColor,
-          border: Border.all(color: borderColor, width: 1.0),
-          borderRadius: BorderRadius.circular(widget.borderRadius),
-        ),
-        child: _buildTriggerRow(theme, expandRow: expandRow, iconSize: 18),
-      );
+      if (style.isDefault) {
+        triggerSurface = Container(
+          width: widget.width,
+          height: _effectiveTriggerHeight(context),
+          constraints: widget.minTriggerWidth != null ? BoxConstraints(minWidth: widget.minTriggerWidth!) : null,
+          padding: const EdgeInsets.only(left: 8, right: 4),
+          decoration: BoxDecoration(
+            color: bgColor,
+            border: Border.all(color: borderColor, width: 1.0),
+            borderRadius: BorderRadius.circular(widget.borderRadius),
+          ),
+          child: _buildTriggerRow(theme, expandRow: expandRow, iconSize: 18),
+        );
+      } else {
+        final inputSpec = style.resolveRegion(ThemeRegionId.input);
+        final inputColors = AppCustomThemeColors.resolveForContext(context, ThemeRegionId.input);
+        final resolvedBg = bgColor == Colors.transparent ? theme.cardColor : bgColor;
+        final effectiveColors = _isOpen
+            ? inputColors.copyWith(
+                surface1: resolvedBg,
+                borderTop: borderColor,
+                borderRight: borderColor,
+                borderBottom: borderColor,
+                borderLeft: borderColor,
+              )
+            : inputColors.copyWith(surface1: resolvedBg);
+        triggerSurface = StyledSurface(
+          width: widget.width,
+          height: _effectiveTriggerHeight(context),
+          constraints: widget.minTriggerWidth != null ? BoxConstraints(minWidth: widget.minTriggerWidth!) : null,
+          padding: const EdgeInsets.only(left: 10, right: 6),
+          regionStyle: inputSpec,
+          regionColors: effectiveColors,
+          color: resolvedBg,
+          radius: inputSpec.border.cornerRadius,
+          allowPill: true,
+          showShadow: false,
+          showGloss: false,
+          alignment: Alignment.centerLeft,
+          child: _buildTriggerRow(theme, expandRow: expandRow, iconSize: 18),
+        );
+      }
     }
 
     final trigger = MouseRegion(
@@ -483,9 +586,13 @@ class _AppDropdownOverlayState<T> extends State<_AppDropdownOverlay<T>> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final style = AppStyleThemeData.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final borderColor = theme.colorScheme.outline.withValues(alpha: isDark ? 0.65 : 0.78);
-    final popupBg = isDark ? theme.colorScheme.surfaceContainerHigh : theme.colorScheme.surface;
+    final basePopupBg = isDark ? theme.colorScheme.surfaceContainerHigh : theme.colorScheme.surface;
+    final popupBg = style.isDefault ? basePopupBg : basePopupBg.withValues(alpha: style.surfaceOpacity);
+    final popupRadius = style.isDefault ? 6.0 : style.resolveCornerRadius(style.fieldCornerRadius);
+    final popupBorderWidth = style.isDefault ? 1.0 : style.borderThickness;
     final listHeight = math.min(_contentHeight, _maxListHeight);
 
     final listView = ListView.builder(
@@ -545,13 +652,18 @@ class _AppDropdownOverlayState<T> extends State<_AppDropdownOverlay<T>> {
             onKeyEvent: _handleKeyEvent,
             child: Material(
               key: AppDropdown.popupSurfaceKey,
-              elevation: 8,
+              elevation: style.isDefault ? 8 : (style.shadowAmount <= 0.01 ? 0 : (2 + style.shadowAmount * 10)),
               color: popupBg,
               shadowColor: Colors.black.withValues(alpha: isDark ? 0.55 : 0.25),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(6),
-                side: BorderSide(color: borderColor, width: 1.0),
-              ),
+              shape: style.isDefault
+                  ? RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(6),
+                      side: BorderSide(color: borderColor, width: 1.0),
+                    )
+                  : style.buildShapeBorder(
+                      radius: popupRadius,
+                      side: popupBorderWidth <= 0.01 ? BorderSide.none : BorderSide(color: borderColor, width: popupBorderWidth),
+                    ),
               clipBehavior: Clip.antiAlias,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -598,17 +710,26 @@ class _AppDropdownRow<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final customColors = theme.extension<AppCustomThemeColors>();
     final isDark = theme.brightness == Brightness.dark;
-    final mutedColor = theme.colorScheme.onSurfaceVariant;
+    final mutedColor = customColors?.secondaryText ?? theme.colorScheme.onSurfaceVariant;
 
     Color rowBg = Colors.transparent;
-    if (isSelected) {
+    if (customColors != null) {
+      if (isSelected) {
+        rowBg = customColors.selectedItemBackground;
+      } else if (isHighlighted) {
+        rowBg = customColors.buttonHover;
+      }
+    } else if (isSelected) {
       rowBg = theme.colorScheme.primaryContainer.withValues(alpha: isDark ? 0.55 : 0.65);
     } else if (isHighlighted) {
       rowBg = theme.colorScheme.onSurface.withValues(alpha: isDark ? 0.08 : 0.06);
     }
 
-    final textColor = isSelected ? theme.colorScheme.onPrimaryContainer : theme.colorScheme.onSurface;
+    final textColor = customColors != null
+        ? (isSelected ? customColors.selectedItemText : customColors.primaryText)
+        : (isSelected ? theme.colorScheme.onPrimaryContainer : theme.colorScheme.onSurface);
 
     return MouseRegion(
       cursor: SystemMouseCursors.click,
@@ -630,7 +751,7 @@ class _AppDropdownRow<T> extends StatelessWidget {
                         child: Icon(
                           Icons.circle,
                           size: 6,
-                          color: theme.colorScheme.primary,
+                          color: textColor,
                         ),
                       )
                     : null,
@@ -650,16 +771,16 @@ class _AppDropdownRow<T> extends StatelessWidget {
               ),
               if (option.trailingText != null) ...[
                 const SizedBox(width: 8),
-                Flexible(
-                  child: Text(
-                    option.trailingText!,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.right,
-                    style: TextStyle(
-                      fontSize: fontSize - 1.5,
-                      color: isSelected ? textColor.withValues(alpha: 0.8) : mutedColor,
-                    ),
+                Text(
+                  option.trailingText!,
+                  maxLines: 1,
+                  softWrap: false,
+                  textAlign: TextAlign.right,
+                  style: TextStyle(
+                    fontSize: fontSize - 1.5,
+                    color: isSelected
+                        ? (customColors?.selectedItemSecondaryText ?? textColor.withValues(alpha: 0.85))
+                        : mutedColor,
                   ),
                 ),
               ],

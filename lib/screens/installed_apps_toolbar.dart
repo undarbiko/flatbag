@@ -1,5 +1,10 @@
 import 'package:flutter/material.dart';
 import '../components/app_dropdown.dart';
+import '../components/app_search_field.dart';
+import '../components/styled_surface.dart';
+import '../models/app_color_theme.dart';
+import '../models/app_style_theme.dart';
+import '../models/theme_surface_spec.dart';
 import '../../state/home_state.dart';
 
 /// The top toolbar for filtering, sorting, and changing the view mode of installed applications.
@@ -10,22 +15,12 @@ class InstalledAppsToolbar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const TextStyle smallTextStyle = TextStyle(fontSize: 13);
+    final style = AppStyleThemeData.of(context);
+    final customColors = Theme.of(context).extension<AppCustomThemeColors>();
+    final bool useRegionBox = !style.isDefault ||
+        (customColors?.regionOverrides.containsKey(ThemeRegionId.subToolbar) ?? false);
 
-    const InputDecoration compactDecoration = InputDecoration(
-      border: OutlineInputBorder(),
-      isDense: true,
-      contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-      labelStyle: TextStyle(fontSize: 14),
-      floatingLabelBehavior: FloatingLabelBehavior.always,
-    );
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 6.0),
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: Theme.of(context).dividerColor, width: 1.0)),
-      ),
-      child: Row(
+    final row = Row(
         children: [
           PopupMenuButton<int>(
             icon: Icon(
@@ -51,33 +46,13 @@ class InstalledAppsToolbar extends StatelessWidget {
 
           Expanded(
             flex: 2,
-            child: TextField(
+            child: AppSearchField(
+              key: const Key('installed_toolbar_search_field'),
               controller: state.searchController,
-              style: smallTextStyle,
-              textAlignVertical: TextAlignVertical.center, // Keeps the text perfectly centered
-              decoration: compactDecoration.copyWith(
-                labelText: 'Search',
-                hintText: 'Find an app...',
-                contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12.5),
-                prefixIcon: const Icon(Icons.search, size: 18),
-                prefixIconConstraints: const BoxConstraints(minWidth: 36),
-                suffixIconConstraints: const BoxConstraints(minWidth: 36),
-                suffixIcon: state.searchQuery.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.clear, size: 16),
-                        splashRadius: 16,
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(),
-                        tooltip: 'Clear search',
-                        onPressed: () {
-                          state.clearSearch();
-                        },
-                      )
-                    : const SizedBox(width: 36),
-              ),
-              onChanged: (value) {
-                state.updateSearch(value);
-              },
+              labelText: 'Search',
+              hintText: 'Find an app...',
+              onChanged: state.updateSearch,
+              onClear: state.clearSearch,
             ),
           ),
           const SizedBox(width: 8),
@@ -133,7 +108,24 @@ class InstalledAppsToolbar extends StatelessWidget {
             },
           ),
         ],
-      ),
+      );
+
+    if (!useRegionBox) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 6.0),
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: Theme.of(context).dividerColor, width: 1.0)),
+        ),
+        child: row,
+      );
+    }
+
+    return StyledRegionBox(
+      region: ThemeRegionId.subToolbar,
+      padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 6.0),
+      showShadow: false,
+      showGloss: false,
+      child: row,
     );
   }
 }

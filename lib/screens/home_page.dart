@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -5,9 +6,15 @@ import 'package:window_manager/window_manager.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../components/app_scrollbar.dart';
+import '../components/styled_surface.dart';
+import '../components/styled_window_title_bar.dart';
+import '../models/app_color_theme.dart';
+import '../models/app_style_theme.dart';
 import '../models/flatpak_app.dart';
 import '../models/flatpak_remote_app.dart';
+import '../models/theme_surface_spec.dart';
 import '../services/flathub_service.dart';
+import '../services/window_shape_service.dart';
 import '../state/home_state.dart';
 import 'installed_actions_panel.dart';
 import '../screens/installed_apps_view.dart';
@@ -39,6 +46,8 @@ class MyHomePage extends StatefulWidget {
 class _MyHomePageState extends State<MyHomePage> with WindowListener {
   final HomeState _state = HomeState();
   ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? _launchSnackBarController;
+  bool _isComposited = false;
+  bool _isWindowMaximized = false;
 
   @override
   void dispose() {
@@ -52,12 +61,36 @@ class _MyHomePageState extends State<MyHomePage> with WindowListener {
   void initState() {
     super.initState();
     windowManager.addListener(this);
+    WindowShapeService.isComposited().then((composited) {
+      if (mounted && composited != _isComposited) {
+        setState(() => _isComposited = composited);
+      }
+    });
+    windowManager.isMaximized().then((maximized) {
+      if (mounted && maximized != _isWindowMaximized) {
+        setState(() => _isWindowMaximized = maximized);
+      }
+    }).catchError((_) {});
     _state.fetchFlatpakList();
     _state.initSettings().then((_) {
       if (_state.settings.autoCheckUpdates) {
         _state.runBackgroundUpdate();
       }
     });
+  }
+
+  @override
+  void onWindowMaximize() {
+    if (mounted && !_isWindowMaximized) {
+      setState(() => _isWindowMaximized = true);
+    }
+  }
+
+  @override
+  void onWindowUnmaximize() {
+    if (mounted && _isWindowMaximized) {
+      setState(() => _isWindowMaximized = false);
+    }
   }
 
   @override
@@ -88,72 +121,40 @@ class _MyHomePageState extends State<MyHomePage> with WindowListener {
             ? _state.remoteApps.where((a) => a.flatpakAppId == _state.selectedAppId).firstOrNull
             : null;
 
-        return Scaffold(
-          appBar: AppBar(
-            toolbarHeight: 40,
-            backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-            titleSpacing: 0, // Removes default padding so drag area fills the space
-            // Static Drag Area for the Title
-            title: DragToMoveArea(
-              child: Container(
-                width: double.infinity,
-                height: 40,
-                alignment: Alignment.centerLeft,
-                padding: const EdgeInsets.only(left: 16.0),
-                child: Row(
-                  children: [
-                    const _TitleBarAppIcon(),
-                    const SizedBox(width: 10),
-                    const Text('FlatBag', style: TextStyle(fontSize: 15)),
-                  ],
-                ),
-              ),
-            ),
+        final customColors = Theme.of(context).extension<AppCustomThemeColors>();
+        final styleTheme = AppStyleThemeData.of(context);
+        final bool beosCutoutActive = styleTheme.titleBarStyle == StyleTitleBarMode.beosTab &&
+            styleTheme.enableBeosCutout &&
+            _isComposited &&
+            !_isWindowMaximized;
+        final windowFrameSpec = styleTheme.resolveRegion(ThemeRegionId.windowFrame);
+        final windowFrameColors = AppCustomThemeColors.resolveForContext(context, ThemeRegionId.windowFrame);
+        final statusBarColors = AppCustomThemeColors.resolveForContext(context, ThemeRegionId.statusBar);
+        final pageBg = customColors?.pageBackground ?? Theme.of(context).scaffoldBackgroundColor;
 
-            // Window Controls
-            actions: [
-              IconButton(
-                icon: const Icon(Icons.minimize, size: 18),
-                tooltip: 'Minimize',
-                splashRadius: 18,
-                padding: EdgeInsets.zero,
-                onPressed: () async => await windowManager.minimize(),
-              ),
-              IconButton(
-                icon: const Icon(Icons.crop_square, size: 18),
-                tooltip: 'Maximize',
-                splashRadius: 18,
-                padding: EdgeInsets.zero,
-                onPressed: () async {
-                  bool isMaximized = await windowManager.isMaximized();
-                  if (isMaximized) {
-                    await windowManager.unmaximize();
-                  } else {
-                    await windowManager.maximize();
-                  }
-                },
-              ),
-              IconButton(
-                icon: const Icon(Icons.close, size: 18),
-                tooltip: 'Close',
-                splashRadius: 18,
-                padding: EdgeInsets.zero,
-                hoverColor: Colors.red,
-                onPressed: () async {
-                  if (_state.settings.persistWindowSize) {
-                    final size = await windowManager.getSize();
-                    _state.settings.windowWidth = size.width;
-                    _state.settings.windowHeight = size.height;
-                    await _state.settings.save();
-                  }
-                  await windowManager.close();
-                },
-              ),
-              const SizedBox(width: 8),
-            ],
-          ),
+        final bool drawWindowFrame = customColors != null || !styleTheme.isDefault;
+        final BorderStyleSpec normalFrameBorder = styleTheme.isDefault
+            ? const BorderStyleSpec(
+                showTop: true,
+                showRight: true,
+                showBottom: true,
+                showLeft: true,
+                type: RegionBorderType.solid,
+                width: 1.0,
+                cornerRadius: 0.0,
+              )
+            : windowFrameSpec.border;
+        final double effectiveOuterCornerRadius = (!beosCutoutActive && drawWindowFrame && !_isWindowMaximized)
+            ? styleTheme.resolveCornerRadius(normalFrameBorder.cornerRadius)
+            : 0.0;
+        final BorderStyleSpec bodyFrameBorder = windowFrameSpec.border.copyWith(
+          showTop: false,
+          cornerRadius: 0.0,
+        );
 
-          body: Column(
+        Widget mainBody = Container(
+          color: pageBg,
+          child: Column(
             children: [
               // Actions / Details Panel (Full Width)
               if (_state.currentView == AppView.installedApps)
@@ -226,17 +227,180 @@ class _MyHomePageState extends State<MyHomePage> with WindowListener {
                       ),
               ),
               // --- Status Bar ---
-              Container(
+              StyledRegionBox(
+                region: ThemeRegionId.statusBar,
                 width: double.infinity,
-                padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 2.0),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.surface,
-                  border: Border(top: BorderSide(color: Theme.of(context).dividerColor, width: 1.0)),
+                padding: EdgeInsets.symmetric(
+                  horizontal: 16.0,
+                  vertical: styleTheme.isDefault ? 2.0 : (styleTheme.internalPadding * 0.35).clamp(2.0, 8.0),
                 ),
-                child: Text(_getStatusBarText(), style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurface)),
+                showShadow: false,
+                showGloss: false,
+                child: Text(
+                  _getStatusBarText(),
+                  style: TextStyle(fontSize: 11, color: statusBarColors.text),
+                ),
               ),
-            ],
+              ],
+            ),
+          );
+
+        if (beosCutoutActive && drawWindowFrame && !_isWindowMaximized && (bodyFrameBorder.hasVisibleBorder || windowFrameSpec.border.showTop)) {
+          final double shelfWidth = windowFrameSpec.border.showTop && windowFrameSpec.border.type != RegionBorderType.none
+              ? windowFrameSpec.border.width.clamp(0.5, 6.0)
+              : 0.0;
+          final double tabWidth = StyledWindowTitleBar.beosTabWidthFor(styleTheme);
+          final EdgeInsets bodyFramePadding = _computeFrameBorderPadding(bodyFrameBorder, styleTheme);
+          final Widget bodyWithShelf = shelfWidth > 0.01
+              ? Stack(
+                  children: [
+                    mainBody,
+                    Positioned(
+                      top: 0,
+                      left: math.max(0.0, tabWidth - bodyFramePadding.left),
+                      right: 0,
+                      height: shelfWidth,
+                      child: IgnorePointer(
+                        child: ColoredBox(color: windowFrameColors.borderTop),
+                      ),
+                    ),
+                  ],
+                )
+              : mainBody;
+          mainBody = bodyFrameBorder.hasVisibleBorder
+              ? StyledSurface(
+                  styleOverride: styleTheme,
+                  customColorsOverride: customColors,
+                  regionStyle: RegionStyleSpec(
+                    surface: const SurfaceStyleSpec(type: SurfaceFillType.solid),
+                    border: bodyFrameBorder,
+                  ),
+                  regionColors: windowFrameColors.copyWith(
+                    surface1: pageBg,
+                    surface2: pageBg,
+                    surface3: pageBg,
+                  ),
+                  color: pageBg,
+                  padding: bodyFramePadding,
+                  radius: 0.0,
+                  bevelOverride: bodyFrameBorder.type == RegionBorderType.bevelRaised
+                      ? StyleBevelType.raised
+                      : bodyFrameBorder.type == RegionBorderType.bevelSunken
+                      ? StyleBevelType.sunken
+                      : bodyFrameBorder.type == RegionBorderType.etched
+                      ? StyleBevelType.etched
+                      : StyleBevelType.none,
+                  applyOpacity: false,
+                  showShadow: false,
+                  showGloss: false,
+                  showDithering: false,
+                  child: bodyWithShelf,
+                )
+              : bodyWithShelf;
+        }
+
+        final scaffold = Scaffold(
+          backgroundColor: (beosCutoutActive || effectiveOuterCornerRadius > 0.01) ? Colors.transparent : pageBg,
+          appBar: StyledWindowTitleBar(
+            title: 'FlatBag',
+            leadingIcon: const _TitleBarAppIcon(),
+            styleOverride: styleTheme,
+            customColorsOverride: customColors,
+            isBeosCutoutActive: beosCutoutActive,
+            onMinimize: () async => await windowManager.minimize(),
+            onMaximize: () async {
+              bool isMaximized = await windowManager.isMaximized();
+              if (isMaximized) {
+                await windowManager.unmaximize();
+              } else {
+                await windowManager.maximize();
+              }
+            },
+            onClose: () async {
+              if (_state.settings.persistWindowSize) {
+                final size = await windowManager.getSize();
+                _state.settings.windowWidth = size.width;
+                _state.settings.windowHeight = size.height;
+                await _state.settings.save();
+              }
+              await windowManager.close();
+            },
           ),
+          body: mainBody,
+        );
+
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            final windowSize = Size(constraints.maxWidth, constraints.maxHeight);
+            if (beosCutoutActive) {
+              final rects = WindowShapeService.buildBeosCutoutRects(
+                windowSize: windowSize,
+                tabWidth: StyledWindowTitleBar.beosTabWidthFor(styleTheme),
+                tabHeight: styleTheme.titleBarHeight,
+              );
+              WindowShapeService.setInteractiveRects(rects, sourceSize: windowSize);
+              WindowShapeService.setCornerRadius(0.0);
+              return _BeosWindowResizeOverlay(
+                tabWidth: StyledWindowTitleBar.beosTabWidthFor(styleTheme),
+                tabHeight: styleTheme.titleBarHeight,
+                child: scaffold,
+              );
+            } else {
+              WindowShapeService.resetShape();
+              WindowShapeService.setCornerRadius(effectiveOuterCornerRadius);
+            }
+
+            if (!drawWindowFrame || _isWindowMaximized) {
+              return scaffold;
+            }
+            final frameBorder = normalFrameBorder;
+
+            if (!frameBorder.hasVisibleBorder && effectiveOuterCornerRadius <= 0.01) {
+              return scaffold;
+            }
+
+            final framePadding = _computeFrameBorderPadding(frameBorder, styleTheme);
+            final maxInset = math.max(
+              math.max(framePadding.left, framePadding.right),
+              math.max(framePadding.top, framePadding.bottom),
+            );
+            final innerRadius = math.max(0.0, effectiveOuterCornerRadius - maxInset);
+            final Widget framedChild = innerRadius > 0.01
+                ? ClipRRect(
+                    borderRadius: BorderRadius.circular(innerRadius),
+                    child: scaffold,
+                  )
+                : scaffold;
+
+            return StyledSurface(
+              styleOverride: styleTheme,
+              customColorsOverride: customColors,
+              regionStyle: RegionStyleSpec(
+                surface: const SurfaceStyleSpec(type: SurfaceFillType.solid),
+                border: frameBorder,
+              ),
+              regionColors: windowFrameColors.copyWith(
+                surface1: pageBg,
+                surface2: pageBg,
+                surface3: pageBg,
+              ),
+              color: pageBg,
+              padding: framePadding,
+              radius: frameBorder.cornerRadius,
+              bevelOverride: frameBorder.type == RegionBorderType.bevelRaised
+                  ? StyleBevelType.raised
+                  : frameBorder.type == RegionBorderType.bevelSunken
+                  ? StyleBevelType.sunken
+                  : frameBorder.type == RegionBorderType.etched
+                  ? StyleBevelType.etched
+                  : StyleBevelType.none,
+              applyOpacity: false,
+              showShadow: false,
+              showGloss: false,
+              showDithering: false,
+              child: framedChild,
+            );
+          },
         );
       },
     );
@@ -605,6 +769,195 @@ class _TitleBarAppIcon extends StatelessWidget {
           ),
         ),
         SvgPicture.asset('icons/flat_bag.svg', width: 32, height: 32),
+      ],
+    );
+  }
+}
+
+/// Computes per-side inset padding matching the rendered stroke/bevel extent of [border]
+/// so thick window frames never paint over adjacent controls such as the vertical scrollbar.
+EdgeInsets _computeFrameBorderPadding(BorderStyleSpec border, AppStyleTheme style) {
+  if (!border.hasVisibleBorder) return EdgeInsets.zero;
+  final double stroke = border.width.clamp(0.5, 6.0);
+  final double sideExtent;
+  switch (border.type) {
+    case RegionBorderType.none:
+      return EdgeInsets.zero;
+    case RegionBorderType.doubleLine:
+      final lineW = math.max(0.8, stroke * 0.45);
+      final gap = math.max(1.5, stroke * 0.65);
+      sideExtent = math.max(stroke, lineW * 2.0 + gap);
+      break;
+    case RegionBorderType.bevelRaised:
+    case RegionBorderType.bevelSunken:
+      final depth = math.max(stroke, style.bevelDepth.clamp(1.0, 4.0)).clamp(0.5, 4.0);
+      sideExtent = math.max(stroke, depth);
+      break;
+    case RegionBorderType.etched:
+      final depth = math.max(stroke, style.bevelDepth.clamp(1.0, 4.0)).clamp(0.5, 4.0);
+      sideExtent = math.max(stroke, (depth * 0.7).clamp(0.75, 2.0) * 2.0);
+      break;
+    case RegionBorderType.solid:
+    case RegionBorderType.dashed:
+    case RegionBorderType.dotted:
+      sideExtent = stroke;
+      break;
+  }
+
+  return EdgeInsets.fromLTRB(
+    border.showLeft ? sideExtent : 0.0,
+    border.showTop ? sideExtent : 0.0,
+    border.showRight ? sideExtent : 0.0,
+    border.showBottom ? sideExtent : 0.0,
+  );
+}
+
+/// Lightweight L-shaped window edge & corner resize handles for BeOS cutout mode,
+/// where GTK3's outer CSD resize ring is clipped away to achieve a clean cutout.
+/// Edge strips are kept thin (4px) so the right-edge handle sits on the frame border
+/// and gutter margin without overlapping the vertical scrollbar thumb.
+class _BeosWindowResizeOverlay extends StatelessWidget {
+  final double tabWidth;
+  final double tabHeight;
+  final Widget child;
+
+  const _BeosWindowResizeOverlay({
+    required this.tabWidth,
+    required this.tabHeight,
+    required this.child,
+  });
+
+  static const double _edgeThickness = 4.0;
+  static const double _cornerSize = 10.0;
+
+  Widget _buildHandle({
+    required Key key,
+    required ResizeEdge edge,
+    required MouseCursor cursor,
+  }) {
+    return MouseRegion(
+      key: key,
+      cursor: cursor,
+      child: GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onPanStart: (_) => windowManager.startResizing(edge),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      children: [
+        child,
+        // Left body edge
+        Positioned(
+          left: 0,
+          top: tabHeight,
+          bottom: _cornerSize,
+          width: _edgeThickness,
+          child: _buildHandle(
+            key: const Key('beos_resize_left'),
+            edge: ResizeEdge.left,
+            cursor: SystemMouseCursors.resizeLeft,
+          ),
+        ),
+        // Right body edge (thin 4px strip so vertical scrollbar thumb stays unobstructed)
+        Positioned(
+          right: 0,
+          top: tabHeight + _cornerSize,
+          bottom: _cornerSize,
+          width: _edgeThickness,
+          child: _buildHandle(
+            key: const Key('beos_resize_right'),
+            edge: ResizeEdge.right,
+            cursor: SystemMouseCursors.resizeRight,
+          ),
+        ),
+        // Bottom body edge
+        Positioned(
+          left: _cornerSize,
+          right: _cornerSize,
+          bottom: 0,
+          height: _edgeThickness,
+          child: _buildHandle(
+            key: const Key('beos_resize_bottom'),
+            edge: ResizeEdge.bottom,
+            cursor: SystemMouseCursors.resizeDown,
+          ),
+        ),
+        // Top body shelf edge (to the right of the BeOS tab)
+        Positioned(
+          left: tabWidth,
+          right: _cornerSize,
+          top: tabHeight,
+          height: _edgeThickness,
+          child: _buildHandle(
+            key: const Key('beos_resize_top_shelf'),
+            edge: ResizeEdge.top,
+            cursor: SystemMouseCursors.resizeUp,
+          ),
+        ),
+        // Top tab edge
+        Positioned(
+          left: 8.0,
+          width: math.max(0.0, tabWidth - 16.0),
+          top: 0,
+          height: 3.0,
+          child: _buildHandle(
+            key: const Key('beos_resize_top_tab'),
+            edge: ResizeEdge.top,
+            cursor: SystemMouseCursors.resizeUp,
+          ),
+        ),
+        // Bottom-left corner
+        Positioned(
+          left: 0,
+          bottom: 0,
+          width: _cornerSize,
+          height: _cornerSize,
+          child: _buildHandle(
+            key: const Key('beos_resize_bottom_left'),
+            edge: ResizeEdge.bottomLeft,
+            cursor: SystemMouseCursors.resizeDownLeft,
+          ),
+        ),
+        // Bottom-right corner
+        Positioned(
+          right: 0,
+          bottom: 0,
+          width: _cornerSize,
+          height: _cornerSize,
+          child: _buildHandle(
+            key: const Key('beos_resize_bottom_right'),
+            edge: ResizeEdge.bottomRight,
+            cursor: SystemMouseCursors.resizeDownRight,
+          ),
+        ),
+        // Top-right corner of the main body (at the right end of the BeOS shelf)
+        Positioned(
+          right: 0,
+          top: tabHeight,
+          width: _cornerSize,
+          height: _cornerSize,
+          child: _buildHandle(
+            key: const Key('beos_resize_top_right'),
+            edge: ResizeEdge.topRight,
+            cursor: SystemMouseCursors.resizeUpRight,
+          ),
+        ),
+        // Top-left corner of the BeOS tab
+        Positioned(
+          left: 0,
+          top: 0,
+          width: 7.0,
+          height: 7.0,
+          child: _buildHandle(
+            key: const Key('beos_resize_top_left'),
+            edge: ResizeEdge.topLeft,
+            cursor: SystemMouseCursors.resizeUpLeft,
+          ),
+        ),
       ],
     );
   }

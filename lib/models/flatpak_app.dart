@@ -14,6 +14,8 @@ class FlatpakApp {
   final String latest;
   final String size;
   final DateTime? installDate;
+  final DateTime? releaseDate;
+  final String? downloadSize;
   final String? iconPath;
   final List<String> permissions;
   final List<String> categories;
@@ -39,6 +41,8 @@ class FlatpakApp {
     required this.latest,
     required this.size,
     this.installDate,
+    this.releaseDate,
+    this.downloadSize,
     this.iconPath,
     required this.permissions,
     required this.categories,
@@ -62,6 +66,8 @@ class FlatpakApp {
     String? latest,
     String? size,
     DateTime? installDate,
+    DateTime? releaseDate,
+    String? downloadSize,
     String? iconPath,
     List<String>? permissions,
     List<String>? categories,
@@ -84,6 +90,8 @@ class FlatpakApp {
       latest: latest ?? this.latest,
       size: size ?? this.size,
       installDate: installDate ?? this.installDate,
+      releaseDate: releaseDate ?? this.releaseDate,
+      downloadSize: downloadSize ?? this.downloadSize,
       iconPath: iconPath ?? this.iconPath,
       permissions: permissions ?? this.permissions,
       categories: categories ?? this.categories,

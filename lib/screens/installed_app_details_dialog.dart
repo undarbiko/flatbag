@@ -3,6 +3,8 @@ import '../components/app_scrollbar.dart';
 import '../components/local_statistics_tab.dart';
 import '../components/permissions_editor_tab.dart';
 import '../components/research_app_button.dart';
+import '../components/styled_dialog_shell.dart';
+import '../models/app_color_theme.dart';
 import '../models/app_settings.dart';
 import '../models/flatpak_app.dart';
 import '../services/app_usage_service.dart';
@@ -70,28 +72,17 @@ class _InstalledAppDetailsDialogState extends State<InstalledAppDetailsDialog> {
         : 'Unknown';
     final permissionsStr = _permissionsSummary.map((p) => '• $p').join('\n');
 
-    return Dialog(
-      child: SizedBox(
-        width: size.width * 0.8,
-        height: size.height * 0.8,
-        child: DefaultTabController(
-          length: 3,
-          child: Column(
-            children: [
-              // --- Header ---
-              Padding(
-                padding: const EdgeInsets.only(top: 8.0, right: 8.0, left: 16.0),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text('Installed App Details', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                    IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(context)),
-                  ],
-                ),
-              ),
-              // --- App Info Header ---
-              Padding(
-                padding: const EdgeInsets.only(left: 16.0, right: 16.0, bottom: 16.0),
+    return StyledDialogShell(
+      title: 'Installed App Details',
+      width: size.width * 0.8,
+      height: size.height * 0.8,
+      child: DefaultTabController(
+        length: 3,
+        child: Column(
+          children: [
+            // --- App Info Header ---
+            Padding(
+              padding: const EdgeInsets.only(top: 12.0, left: 16.0, right: 16.0, bottom: 16.0),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -116,10 +107,8 @@ class _InstalledAppDetailsDialogState extends State<InstalledAppDetailsDialog> {
                 ),
               ),
               // --- Tab Navigation ---
-              TabBar(
-                labelColor: Theme.of(context).colorScheme.onSurface,
-                unselectedLabelColor: Theme.of(context).colorScheme.onSurfaceVariant,
-                tabs: const [
+              const StyledPopupTabBar(
+                tabs: [
                   Tab(text: 'Details'),
                   Tab(text: 'Permissions'),
                   Tab(text: 'Statistics'),
@@ -184,8 +173,10 @@ class _InstalledAppDetailsDialogState extends State<InstalledAppDetailsDialog> {
                         CustomActionButton(
                           icon: Icons.exit_to_app,
                           label: 'Close',
-                          color: Theme.of(context).brightness == Brightness.dark ? Colors.grey[800]! : Colors.grey[300]!,
-                          textColor: Theme.of(context).colorScheme.onSurface,
+                          color: Theme.of(context).extension<AppCustomThemeColors>()?.buttonNormal ??
+                              (Theme.of(context).brightness == Brightness.dark ? Colors.grey[800]! : Colors.grey[300]!),
+                          textColor: Theme.of(context).extension<AppCustomThemeColors>()?.buttonText ??
+                              Theme.of(context).colorScheme.onSurface,
                           onPressed: () => Navigator.pop(context),
                         ),
                       ],
@@ -193,8 +184,7 @@ class _InstalledAppDetailsDialogState extends State<InstalledAppDetailsDialog> {
                   },
                 ),
               ),
-            ],
-          ),
+          ],
         ),
       ),
     );
@@ -226,6 +216,14 @@ class _InstalledAppDetailsDialogState extends State<InstalledAppDetailsDialog> {
             if (app.active.isNotEmpty) _DetailRow(label: 'Commit Active', value: app.active),
             if (app.latest.isNotEmpty) _DetailRow(label: 'Commit Latest', value: app.latest),
             if (app.size.isNotEmpty) _DetailRow(label: 'Size', value: app.size),
+            if (app.downloadSize != null && app.downloadSize!.isNotEmpty)
+              _DetailRow(label: 'Download Size', value: app.downloadSize!),
+            if (app.releaseDate != null)
+              _DetailRow(
+                label: 'Release Date',
+                value:
+                    '${app.releaseDate!.year}-${app.releaseDate!.month.toString().padLeft(2, '0')}-${app.releaseDate!.day.toString().padLeft(2, '0')}',
+              ),
             _DetailRow(label: 'Installed', value: dateStr),
             const SizedBox(height: 24),
             if (app.keywords.isNotEmpty) ...[

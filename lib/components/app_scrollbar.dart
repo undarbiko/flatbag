@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import '../models/app_color_theme.dart';
 import '../models/app_settings.dart';
 
 /// A customizable desktop scrollbar rendered in a dedicated gutter beside [child].
@@ -930,12 +931,15 @@ class _ScrollbarThumb extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final customColors = theme.extension<AppCustomThemeColors>();
     final isDark = theme.brightness == Brightness.dark;
     final crossInset = gutterThickness >= 12.0 ? 2.0 : 1.0;
     final thumbCrossExtent = math.max(4.0, gutterThickness - crossInset * 2);
 
     final Color thumbColor;
-    if (isDragging) {
+    if (customColors != null) {
+      thumbColor = isDragging ? customColors.accentColor : customColors.scrollbarThumb;
+    } else if (isDragging) {
       thumbColor = colorScheme.primary.withValues(alpha: 0.88);
     } else if (isHovered) {
       thumbColor = colorScheme.onSurface.withValues(alpha: isDark ? 0.54 : 0.46);

@@ -4,7 +4,10 @@ import '../components/app_scrollbar.dart';
 import '../components/dual_scroll_grid_viewport.dart';
 import '../components/launching_item_overlay.dart';
 import '../components/scroll_to_selected_list.dart';
+import '../components/styled_surface.dart';
+import '../models/app_color_theme.dart';
 import '../models/flatpak_app.dart';
+import '../models/theme_surface_spec.dart';
 import '../state/home_state.dart';
 import 'app_icon.dart';
 import 'category_section_header.dart';
@@ -214,75 +217,109 @@ class _InstalledAppListItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final bool isSelected = state.selectedAppId == app.uniqueId;
     final bool isLaunching = state.isAppLaunching(app.application);
+    final customColors = Theme.of(context).extension<AppCustomThemeColors>();
+    final itemSpec = ViewItemVisualSpec.resolve(
+      context,
+      region: isSelected ? ThemeRegionId.listItemSelected : ThemeRegionId.listItem,
+      isSelected: isSelected,
+    );
+    final style = itemSpec.style;
+    final Color titleColor = itemSpec.titleColor;
+    final Color descColor = itemSpec.descColor;
+    final Color metaColor = itemSpec.metaColor;
     final dateStr = app.installDate != null
         ? '${app.installDate!.year}-${app.installDate!.month.toString().padLeft(2, '0')}-${app.installDate!.day.toString().padLeft(2, '0')}'
         : 'Unknown';
 
+    final listTile = ListTile(
+      selected: isSelected,
+      onTap: () {
+        if (state.handleItemTap(app.uniqueId) && !state.isAppLaunching(app.application)) {
+          onAppMainAction?.call(app);
+        }
+      },
+      leading: AppIcon(iconPath: app.iconPath, size: 36),
+      title: Row(
+        children: [
+          Flexible(
+            child: Text(
+              app.name,
+              style: TextStyle(fontWeight: FontWeight.bold, color: titleColor),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          if (app.version.isNotEmpty && state.settings.listViewShowVersion)
+            Padding(
+              padding: const EdgeInsets.only(left: 8.0),
+              child: Text(app.version, style: TextStyle(fontSize: 12, color: metaColor)),
+            ),
+        ],
+      ),
+      subtitle: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (state.settings.listViewShowDescription) ...[
+            const SizedBox(height: 4),
+            Text(app.description, style: TextStyle(fontStyle: FontStyle.italic, color: descColor)),
+          ],
+          if (state.settings.listViewShowAppId) ...[
+            const SizedBox(height: 4),
+            Text(app.application, style: TextStyle(fontSize: 12, color: metaColor)),
+          ],
+          if (app.categories.isNotEmpty && state.settings.listViewShowCategory) ...[
+            const SizedBox(height: 4),
+            Text(app.categories.first, style: TextStyle(fontSize: 12, color: metaColor)),
+          ],
+        ],
+      ),
+      trailing: Builder(
+        builder: (context) {
+          List<String> trailingLines = [];
+          if (state.settings.listViewShowDate) trailingLines.add('Installed: $dateStr');
+          if (state.settings.listViewShowSize) trailingLines.add('Size: ${app.size}');
+          if (trailingLines.isEmpty) return const SizedBox.shrink();
+          return Text(trailingLines.join('\n'), textAlign: TextAlign.right, style: TextStyle(color: metaColor));
+        },
+      ),
+      isThreeLine: true,
+    );
+
+    if (!itemSpec.useStyledSurface) {
+      return LaunchingItemOverlay(
+        isLaunching: isLaunching,
+        borderRadius: 12.0,
+        child: Card(
+          color: isSelected
+              ? (customColors?.selectedItemBackground ?? Theme.of(context).colorScheme.primaryContainer)
+              : customColors?.cardBackground,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12.0),
+            side: isSelected
+                ? BorderSide(color: customColors?.accentColor ?? Theme.of(context).primaryColor, width: 1.0)
+                : BorderSide(color: customColors?.outlineColor ?? const Color.fromARGB(100, 166, 166, 166), width: 1.0),
+          ),
+          margin: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
+          child: listTile,
+        ),
+      );
+    }
+
     return LaunchingItemOverlay(
       isLaunching: isLaunching,
-      borderRadius: 12.0,
-      child: Card(
-        color: isSelected ? Theme.of(context).colorScheme.primaryContainer : null,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12.0),
-          side: isSelected
-              ? BorderSide(color: Theme.of(context).primaryColor, width: 1.0)
-              : const BorderSide(color: Color.fromARGB(100, 166, 166, 166), width: 1.0),
+      borderRadius: itemSpec.resolvedRadius,
+      child: StyledSurface(
+        regionStyle: itemSpec.regionStyle,
+        regionColors: itemSpec.regionColors,
+        color: itemSpec.regionColors.surface1,
+        radius: itemSpec.regionStyle.border.cornerRadius,
+        margin: EdgeInsets.symmetric(
+          horizontal: style.elementMargin,
+          vertical: (style.elementMargin * 0.5).clamp(2.0, 10.0),
         ),
-        margin: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
-        child: ListTile(
-          selected: isSelected,
-          onTap: () {
-            if (state.handleItemTap(app.uniqueId) && !state.isAppLaunching(app.application)) {
-              onAppMainAction?.call(app);
-            }
-          },
-          leading: AppIcon(iconPath: app.iconPath, size: 36),
-          title: Row(
-            children: [
-              Flexible(
-                child: Text(
-                  app.name,
-                  style: const TextStyle(fontWeight: FontWeight.bold),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              if (app.version.isNotEmpty && state.settings.listViewShowVersion)
-                Padding(
-                  padding: const EdgeInsets.only(left: 8.0),
-                  child: Text(app.version, style: const TextStyle(fontSize: 12, color: Colors.grey)),
-                ),
-            ],
-          ),
-          subtitle: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (state.settings.listViewShowDescription) ...[
-                const SizedBox(height: 4),
-                Text(app.description, style: const TextStyle(fontStyle: FontStyle.italic)),
-              ],
-              if (state.settings.listViewShowAppId) ...[
-                const SizedBox(height: 4),
-                Text(app.application, style: const TextStyle(fontSize: 12, color: Colors.grey)),
-              ],
-              if (app.categories.isNotEmpty && state.settings.listViewShowCategory) ...[
-                const SizedBox(height: 4),
-                Text(app.categories.first, style: const TextStyle(fontSize: 12, color: Colors.grey)),
-              ],
-            ],
-          ),
-          trailing: Builder(
-            builder: (context) {
-              List<String> trailingLines = [];
-              if (state.settings.listViewShowDate) trailingLines.add('Installed: $dateStr');
-              if (state.settings.listViewShowSize) trailingLines.add('Size: ${app.size}');
-              if (trailingLines.isEmpty) return const SizedBox.shrink();
-              return Text(trailingLines.join('\n'), textAlign: TextAlign.right);
-            },
-          ),
-          isThreeLine: true,
-        ),
+        shadowScale: isSelected ? 1.15 : 0.7,
+        glossScale: 0.45,
+        child: Material(type: MaterialType.transparency, child: listTile),
       ),
     );
   }
@@ -403,103 +440,135 @@ class _InstalledAppGridCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final bool isSelected = state.selectedAppId == app.uniqueId;
     final bool isLaunching = state.isAppLaunching(app.application);
+    final customColors = Theme.of(context).extension<AppCustomThemeColors>();
+    final itemSpec = ViewItemVisualSpec.resolve(
+      context,
+      region: isSelected ? ThemeRegionId.gridItemSelected : ThemeRegionId.gridItem,
+      isSelected: isSelected,
+    );
+    final style = itemSpec.style;
+    final Color titleColor = itemSpec.titleColor;
+    final Color descColor = itemSpec.descColor;
+    final Color metaColor = itemSpec.metaColor;
     final dateStr = app.installDate != null
         ? '${app.installDate!.year}-${app.installDate!.month.toString().padLeft(2, '0')}-${app.installDate!.day.toString().padLeft(2, '0')}'
         : 'Unknown';
 
-    return LaunchingItemOverlay(
-      isLaunching: isLaunching,
-      borderRadius: 12.0,
-      child: Card(
-        elevation: isSelected ? 4 : 1,
-        color: isSelected ? Theme.of(context).colorScheme.primaryContainer : null,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12.0),
-          side: isSelected
-              ? BorderSide(color: Theme.of(context).primaryColor, width: 1.0)
-              : const BorderSide(color: Color.fromARGB(100, 166, 166, 166), width: 1.0),
-        ),
-        child: InkWell(
-          onTap: () {
-            if (state.handleItemTap(app.uniqueId) && !state.isAppLaunching(app.application)) {
-              onAppMainAction?.call(app);
-            }
-          },
-          borderRadius: BorderRadius.circular(12.0),
-          child: Padding(
-            padding: const EdgeInsets.all(12.0),
-            child: Column(
+    final cardRadius = itemSpec.useStyledSurface ? itemSpec.resolvedRadius : 12.0;
+    final cardPadding = style.isDefault ? 12.0 : style.internalPadding.clamp(6.0, 16.0);
+    final cardBody = InkWell(
+      onTap: () {
+        if (state.handleItemTap(app.uniqueId) && !state.isAppLaunching(app.application)) {
+          onAppMainAction?.call(app);
+        }
+      },
+      borderRadius: BorderRadius.circular(cardRadius),
+      child: Padding(
+        padding: EdgeInsets.all(cardPadding),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    AppIcon(iconPath: app.iconPath, size: 48),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          if (app.categories.isNotEmpty && state.settings.gridViewShowCategory)
-                            Text(
-                              app.categories.first,
-                              style: TextStyle(fontSize: 10, fontWeight: FontWeight.normal, color: Theme.of(context).colorScheme.onSurfaceVariant),
-                              textAlign: TextAlign.right,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          if (state.settings.gridViewShowDate)
-                            Text(
-                              'Installed: $dateStr',
-                              style: TextStyle(fontSize: 10, fontWeight: FontWeight.normal, color: Theme.of(context).colorScheme.onSurfaceVariant),
-                            ),
-                          if (state.settings.gridViewShowSize)
-                            Text(
-                              'Size: ${app.size}',
-                              style: TextStyle(fontSize: 10, fontWeight: FontWeight.normal, color: Theme.of(context).colorScheme.onSurfaceVariant),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        app.name,
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    if (app.version.isNotEmpty && state.settings.gridViewShowVersion)
-                      Padding(
-                        padding: const EdgeInsets.only(left: 6.0),
-                        child: Text(app.version, style: const TextStyle(fontSize: 12, color: Colors.grey)),
-                      ),
-                  ],
-                ),
-                if (state.settings.gridViewShowAppId)
-                  Text(
-                    app.application,
-                    style: const TextStyle(fontSize: 11, color: Colors.grey),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                const SizedBox(height: 8),
+                AppIcon(iconPath: app.iconPath, size: 48),
+                const SizedBox(width: 8),
                 Expanded(
-                  child: Text(
-                    app.description,
-                    style: const TextStyle(fontStyle: FontStyle.italic, fontSize: 12),
-                    overflow: TextOverflow.fade,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      if (app.categories.isNotEmpty && state.settings.gridViewShowCategory)
+                        Text(
+                          app.categories.first,
+                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.normal, color: metaColor),
+                          textAlign: TextAlign.right,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      if (state.settings.gridViewShowDate)
+                        Text(
+                          'Installed: $dateStr',
+                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.normal, color: metaColor),
+                        ),
+                      if (state.settings.gridViewShowSize)
+                        Text(
+                          'Size: ${app.size}',
+                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.normal, color: metaColor),
+                        ),
+                    ],
                   ),
                 ),
               ],
             ),
-          ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Flexible(
+                  child: Text(
+                    app.name,
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: titleColor),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                if (app.version.isNotEmpty && state.settings.gridViewShowVersion)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 6.0),
+                    child: Text(app.version, style: TextStyle(fontSize: 12, color: metaColor)),
+                  ),
+              ],
+            ),
+            if (state.settings.gridViewShowAppId)
+              Text(
+                app.application,
+                style: TextStyle(fontSize: 11, color: metaColor),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            const SizedBox(height: 8),
+            Expanded(
+              child: Text(
+                app.description,
+                style: TextStyle(fontStyle: FontStyle.italic, fontSize: 12, color: descColor),
+                overflow: TextOverflow.fade,
+              ),
+            ),
+          ],
         ),
+      ),
+    );
+
+    if (!itemSpec.useStyledSurface) {
+      return LaunchingItemOverlay(
+        isLaunching: isLaunching,
+        borderRadius: 12.0,
+        child: Card(
+          elevation: isSelected ? 4 : 1,
+          color: isSelected
+              ? (customColors?.selectedItemBackground ?? Theme.of(context).colorScheme.primaryContainer)
+              : customColors?.cardBackground,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12.0),
+            side: isSelected
+                ? BorderSide(color: customColors?.accentColor ?? Theme.of(context).primaryColor, width: 1.0)
+                : BorderSide(color: customColors?.outlineColor ?? const Color.fromARGB(100, 166, 166, 166), width: 1.0),
+          ),
+          child: cardBody,
+        ),
+      );
+    }
+
+    return LaunchingItemOverlay(
+      isLaunching: isLaunching,
+      borderRadius: cardRadius,
+      child: StyledSurface(
+        regionStyle: itemSpec.regionStyle,
+        regionColors: itemSpec.regionColors,
+        color: itemSpec.regionColors.surface1,
+        radius: itemSpec.regionStyle.border.cornerRadius,
+        shadowScale: isSelected ? 1.25 : 0.8,
+        glossScale: 0.55,
+        child: Material(type: MaterialType.transparency, child: cardBody),
       ),
     );
   }
@@ -623,79 +692,107 @@ class _InstalledAppIconItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final bool isSelected = state.selectedAppId == app.uniqueId;
     final bool isLaunching = state.isAppLaunching(app.application);
+    final customColors = Theme.of(context).extension<AppCustomThemeColors>();
+    final itemSpec = ViewItemVisualSpec.resolve(
+      context,
+      region: isSelected ? ThemeRegionId.iconItemSelected : ThemeRegionId.iconItem,
+      isSelected: isSelected,
+    );
+    final iconRadius = itemSpec.useStyledSurface ? itemSpec.resolvedRadius : 8.0;
+    final Color titleColor = itemSpec.titleColor;
+    final Color metaColor = itemSpec.metaColor;
+
+    final innerContent = Padding(
+      padding: const EdgeInsets.all(8.0),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.start, // Align from top to bottom
+        crossAxisAlignment: CrossAxisAlignment.center, // Force horizontal centering
+        children: [
+          // Fixed height container for top labels ensures the icon is always perfectly aligned vertically.
+          SizedBox(
+            height: 28 * textScale,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                if (app.categories.isNotEmpty && state.settings.iconViewShowCategory)
+                  Text(
+                    app.categories.first,
+                    style: TextStyle(fontSize: 9, color: metaColor),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                if (app.version.isNotEmpty && state.settings.iconViewShowVersion)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2.0),
+                    child: Text(
+                      app.version,
+                      style: TextStyle(fontSize: 9, color: metaColor),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 6),
+
+          AppIcon(iconPath: app.iconPath, size: 48),
+
+          const SizedBox(height: 8),
+
+          // Fill remaining space, aligning text to the top so multi-line wrapping doesn't shift the icon layout.
+          Expanded(
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: Text(
+                app.name,
+                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: titleColor),
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    final Widget decoratedTile = itemSpec.shouldDecorateIcon && itemSpec.useStyledSurface
+        ? StyledSurface(
+            regionStyle: itemSpec.regionStyle,
+            regionColors: itemSpec.regionColors,
+            color: itemSpec.regionColors.surface1,
+            radius: itemSpec.regionStyle.border.cornerRadius,
+            shadowScale: isSelected ? 0.55 : 0.35,
+            glossScale: 0.45,
+            child: innerContent,
+          )
+        : Container(
+            decoration: isSelected
+                ? BoxDecoration(
+                    color: customColors?.selectedItemBackground ?? Theme.of(context).colorScheme.primaryContainer,
+                    borderRadius: BorderRadius.circular(iconRadius),
+                    border: Border.all(
+                      color: customColors?.accentColor ?? Theme.of(context).colorScheme.primary,
+                      width: 1.0,
+                    ),
+                  )
+                : null,
+            child: innerContent,
+          );
 
     return LaunchingItemOverlay(
       isLaunching: isLaunching,
-      borderRadius: 8.0,
+      borderRadius: iconRadius,
       child: InkWell(
         onTap: () {
           if (state.handleItemTap(app.uniqueId) && !state.isAppLaunching(app.application)) {
             onAppMainAction?.call(app);
           }
         },
-        borderRadius: BorderRadius.circular(8.0),
-        child: Container(
-          decoration: isSelected
-              ? BoxDecoration(
-                  color: Theme.of(context).colorScheme.primaryContainer,
-                  borderRadius: BorderRadius.circular(8.0),
-                  border: Border.all(color: Theme.of(context).colorScheme.primary, width: 1.0),
-                )
-              : null,
-          padding: const EdgeInsets.all(8.0),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.start, // Align from top to bottom
-            crossAxisAlignment: CrossAxisAlignment.center, // Force horizontal centering
-            children: [
-              // Fixed height container for top labels ensures the icon is always perfectly aligned vertically.
-              SizedBox(
-                height: 28 * textScale,
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    if (app.categories.isNotEmpty && state.settings.iconViewShowCategory)
-                      Text(
-                        app.categories.first,
-                        style: const TextStyle(fontSize: 9, color: Colors.grey),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    if (app.version.isNotEmpty && state.settings.iconViewShowVersion)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 2.0),
-                        child: Text(
-                          app.version,
-                          style: const TextStyle(fontSize: 9, color: Colors.grey),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 6),
-
-              AppIcon(iconPath: app.iconPath, size: 48),
-
-              const SizedBox(height: 8),
-
-              // Fill remaining space, aligning text to the top so multi-line wrapping doesn't shift the icon layout.
-              Expanded(
-                child: Align(
-                  alignment: Alignment.topCenter,
-                  child: Text(
-                    app.name,
-                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500),
-                    textAlign: TextAlign.center,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
+        borderRadius: BorderRadius.circular(iconRadius),
+        child: decoratedTile,
       ),
     );
   }

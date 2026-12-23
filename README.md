@@ -16,7 +16,7 @@ FlatBag makes use of the Flathub online API in order to fetch updated data.
 * **Sandbox Permissions Editor:** Manage per-application user overrides directly inside **Installed App Details** (`Permissions` tab) using checkboxes for Share, Sockets, Devices, System/Home and XDG user folders (`Read/Write`, `Read-Only`, `Create`), Custom Paths, and Environment Variables, with override indicators, batched Apply/Discard, Reset to Defaults, and built-in safeguards when editing FlatBag's own permissions.
 * **App Details, Statistics & AI / Web Research:** Inspect technical metadata, release notes, screenshots, and online links; view lazy-loaded **Flathub Download Statistics** (total/30-day/7-day installs and daily trend chart) on remote apps and **Local Usage Statistics** (FlatBag launch history plus an explicit on-demand `journalctl --user` system scan) on installed apps; and use an optional customizable split-button (**Google Search**, **Bing Search**, **Perplexity**, **ChatGPT**, **Claude**, **Custom URL**, or **Copy Prompt**) to research applications in your browser.
 * **Updates & Background Tasks:** Check for and apply Flatpak updates (including EOL migration/removal handling) and queue multiple operations in the built-in background process manager.
-* **Desktop Customization & Offline Resilience:** Configure Light/Dark/System themes, accent colors, font scaling, customizable dual-axis desktop scrollbars, minimum items-per-row grid layouts with horizontal scrolling, window size persistence, and cached Flathub browsing when offline.
+* **Desktop Customization & Offline Resilience:** Choose built-in **Default**, **Light Mode**, and **Dark Mode** themes (with Accent Color), 4 Light, 4 Dark, and 7 Classic OS/toolkit color presets, or create/copy/edit exact-color custom themes across 43 base color slots plus per-region color overrides (up to 3 surface colors, 4 per-side border colors, auxiliary, text, and sub-text across 22 UI regions, including individual unselected and selected List, Grid, and Icon view items) in **Manage Themes**; customize global effects (shadows, lighting, opacity, dithering, bevels, gloss, spacing), native click-through **BeOS** tab-cutout windows on composited Linux desktops, per-region surface fills (`Solid`, `Gradient`, `Glossy`, `Frosted Glass`, `Patterns`, `Brushed Metal`), 4-side borders, input label placement & size factors, popup tab styles, page selector styles, individual List/Grid/Icon item styles (selected & unselected), and dedicated Ask Web / Logs / Settings page styling in **Manage Styles** (with 11 built-in presets and optional automatic color-theme linking); configure font scaling, customizable dual-axis desktop scrollbars, minimum items-per-row grid layouts with horizontal scrolling, window size persistence, and cached Flathub browsing when offline.
 
 ## Screenshots
 
@@ -95,6 +95,8 @@ During execution, FlatBag interacts with the following resources:
 
 **Configuration Files:**
 * Linux: `~/.config/flatbag/settings.json` (or `$XDG_CONFIG_HOME/flatbag/settings.json`)
+* Linux: `~/.config/flatbag/themes.json` (user-created and copied custom color themes)
+* Linux: `~/.config/flatbag/style_themes.json` (user-created and copied custom interface style themes)
 * Linux: `~/.config/flatbag/usage_history.json` (FlatBag-initiated launch history)
 
 **Cache Files:**

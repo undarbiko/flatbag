@@ -1,8 +1,13 @@
 import 'package:flutter/material.dart';
 import '../components/app_scrollbar.dart';
+import '../components/styled_surface.dart';
+import '../models/app_color_theme.dart';
+import '../models/app_style_theme.dart';
 import '../models/background_task.dart';
+import '../models/theme_surface_spec.dart';
 import '../state/home_state.dart';
 import '../main.dart'; // Import to access SemanticColors
+import 'custom_action_button.dart';
 
 /// A contextual action panel for the process manager that provides controls for the selected background task.
 class ProcessesActionPanel extends StatelessWidget {
@@ -24,12 +29,26 @@ class ProcessesActionPanel extends StatelessWidget {
 
     final bool hasSelection = selectedTask != null;
     final bool isRunning = hasSelection && selectedTask.status == TaskStatus.running;
-    final semanticColors = Theme.of(context).extension<SemanticColors>()!;
+    final theme = Theme.of(context);
+    final semanticColors = theme.extension<SemanticColors>()!;
+    final customColors = theme.extension<AppCustomThemeColors>();
+    final style = AppStyleThemeData.of(context);
+    final regionColors = AppCustomThemeColors.resolveForContext(context, ThemeRegionId.actionsBar);
+    final effectiveRegionColors = (customColors == null && !hasSelection)
+        ? regionColors.copyWith(
+            surface1: theme.brightness == Brightness.dark ? Colors.grey[800]! : Colors.grey[300]!,
+          )
+        : regionColors;
+    final vPad = style.isDefault ? 8.0 : (style.internalPadding * 0.75).clamp(4.0, 14.0);
+    final gap = style.isDefault ? 8.0 : style.elementMargin.clamp(4.0, 14.0);
 
-    return Container(
+    return StyledRegionBox(
+      region: ThemeRegionId.actionsBar,
+      regionColorsOverride: effectiveRegionColors,
       width: double.infinity,
-      color: hasSelection ? Theme.of(context).colorScheme.inversePrimary : Colors.grey[300],
-      padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+      padding: EdgeInsets.symmetric(horizontal: 16.0, vertical: vPad),
+      showShadow: false,
+      showGloss: false,
       child: Row(
         children: [
           Expanded(
@@ -37,25 +56,31 @@ class ProcessesActionPanel extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  hasSelection ? selectedTask.name : "No Task Selected",
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: hasSelection ? Colors.black : Colors.grey[600]),
+                  hasSelection ? selectedTask.name : 'No Task Selected',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                    color: hasSelection
+                        ? (customColors?.actionBarTitleText ?? theme.colorScheme.onSurface)
+                        : (customColors?.actionBarSubtitleText ?? theme.colorScheme.onSurfaceVariant),
+                  ),
                   overflow: TextOverflow.ellipsis,
                 ),
                 Text(
-                  hasSelection ? selectedTask.type.name.toUpperCase() : "Select a task from the list",
-                  style: const TextStyle(fontSize: 12, color: Colors.black54),
+                  hasSelection ? selectedTask.type.name.toUpperCase() : 'Select a task from the list',
+                  style: TextStyle(fontSize: 12, color: customColors?.actionBarSubtitleText ?? theme.colorScheme.onSurfaceVariant),
                 ),
               ],
             ),
           ),
-          _buildActionButton(
+          CustomActionButton(
             icon: Icons.description_outlined,
             label: 'Show Log',
             color: semanticColors.infoButton,
             onPressed: hasSelection ? () => _showLogDialog(context, selectedTask!) : null,
           ),
-          const SizedBox(width: 8),
-          _buildActionButton(
+          SizedBox(width: gap),
+          CustomActionButton(
             icon: Icons.delete_outline,
             label: 'Remove Entry',
             color: semanticColors.warningButton,
@@ -63,32 +88,6 @@ class ProcessesActionPanel extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-
-  Widget _buildActionButton({required IconData icon, required String label, required Color color, required VoidCallback? onPressed}) {
-    return ElevatedButton.icon(
-      icon: Icon(icon, size: 20),
-      label: Text(label),
-      style: ButtonStyle(
-        elevation: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.disabled)) return 0.0;
-          return 3.0;
-        }),
-        shadowColor: WidgetStateProperty.all(Colors.black),
-        side: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.disabled)) {
-            return BorderSide(color: Colors.grey[400]!, width: 1.0);
-          }
-          return const BorderSide(color: Colors.black45, width: 1.0);
-        }),
-        backgroundColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.disabled)) return Colors.grey[200];
-          return color;
-        }),
-        foregroundColor: WidgetStateProperty.all(onPressed != null ? Colors.black : Colors.grey),
-      ),
-      onPressed: onPressed,
     );
   }
 
