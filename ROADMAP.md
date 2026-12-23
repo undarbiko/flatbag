@@ -61,7 +61,7 @@ This document outlines the planned features and architectural improvements for F
 
 - [x] **Multi-Architecture Support:** Implement support for other architectures (e.g., `aarch64`, `ARM`) in addition to the currently supported `x86_64` flavor. This will involve dynamically checking the host architecture and fetching the appropriate AppStream data.
 - [x] **Sandbox Permissions Editor:** Build a visual editor (similar to Flatseal) allowing users to easily toggle and manage sandbox permissions (Network, Filesystem, Devices, Sockets, XDG folders, Custom Paths, and Environment Variables) for installed applications directly from the details view.
-- [ ] **Advanced Theming Engine:** Expand the current theming capabilities to support more advanced options, such as fully custom user-defined color palettes, distinct font choices, and contrast accessibility modes.
+- [x] **Advanced Theming Engine:** Expand the current theming capabilities to support custom user-defined exact color palettes and customizable interface style themes, plus distinct font family choices and contrast accessibility modes.
 
 ## Repository & Data Management
 

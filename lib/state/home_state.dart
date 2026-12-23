@@ -4,7 +4,9 @@ import 'dart:io';
 import '../models/background_task.dart';
 import 'package:flutter/material.dart';
 import 'package:window_manager/window_manager.dart';
+import '../models/app_color_theme.dart';
 import '../models/app_statistics.dart';
+import '../models/app_style_theme.dart';
 import '../models/flatpak_app.dart';
 import '../models/flatpak_permissions.dart';
 import '../models/flatpak_remote_app.dart';
@@ -13,6 +15,9 @@ import '../models/app_settings.dart';
 import '../services/app_usage_service.dart';
 import '../services/flathub_service.dart';
 import '../services/flatpak_service.dart';
+import '../services/installed_metadata_service.dart';
+import '../services/style_theme_storage_service.dart';
+import '../services/theme_storage_service.dart';
 
 enum AppView { messages, installedApps, remoteApps, updates, settings, processes }
 
@@ -35,6 +40,8 @@ class HomeState extends ChangeNotifier {
 
   AppSettings settings = AppSettings();
   AppSettings draftSettings = AppSettings();
+  List<AppColorTheme> customThemes = [];
+  List<AppStyleTheme> customStyleThemes = [];
   int installedAppsViewType = 1;
   int remoteAppsViewType = 1;
 
@@ -60,6 +67,9 @@ class HomeState extends ChangeNotifier {
   String selectedCategory = 'All';
   String sortBy = 'Alphabet'; // 'Alphabet', 'Date', 'Size', 'Category'
   bool isAscending = true;
+  final Map<AppView, String> _tabSearchQueries = {};
+  final Map<AppView, String> _tabSortBy = {};
+  final Map<AppView, bool> _tabSortAscending = {};
   final AppLogger appLogger = AppLogger();
 
   // --- Flathub Integration ---
@@ -67,14 +77,23 @@ class HomeState extends ChangeNotifier {
   final Map<String, Map<String, dynamic>> _flathubDetailsCache = {};
   final FlatpakService _flatpakService;
   final AppUsageService _appUsageService;
+  final InstalledMetadataService _installedMetadataService;
+  final ThemeStorageService _themeStorageService;
+  final StyleThemeStorageService _styleThemeStorageService;
 
   HomeState({
     FlatpakService? flatpakService,
     FlathubService? flathubService,
     AppUsageService? appUsageService,
+    InstalledMetadataService? installedMetadataService,
+    ThemeStorageService? themeStorageService,
+    StyleThemeStorageService? styleThemeStorageService,
   }) : _flatpakService = flatpakService ?? FlatpakService(),
        _flathubService = flathubService ?? FlathubService(),
-       _appUsageService = appUsageService ?? AppUsageService();
+       _appUsageService = appUsageService ?? AppUsageService(),
+       _installedMetadataService = installedMetadataService ?? InstalledMetadataService(),
+       _themeStorageService = themeStorageService ?? ThemeStorageService(),
+       _styleThemeStorageService = styleThemeStorageService ?? StyleThemeStorageService();
 
   // --- Background Task State ---
   List<BackgroundTask> taskQueue = [];
@@ -174,7 +193,24 @@ class HomeState extends ChangeNotifier {
       }
     }
 
+    // Persist leaving tab's toolbar filter/sort state so switching tabs keeps each tab independent.
+    _tabSearchQueries[currentView] = searchQuery;
+    _tabSortBy[currentView] = sortBy;
+    _tabSortAscending[currentView] = isAscending;
+
     currentView = view;
+
+    final restoredQuery = _tabSearchQueries[currentView] ?? '';
+    searchQuery = restoredQuery;
+    if (searchController.text != restoredQuery) {
+      searchController.value = TextEditingValue(
+        text: restoredQuery,
+        selection: TextSelection.collapsed(offset: restoredQuery.length),
+      );
+    }
+    sortBy = _tabSortBy[currentView] ?? 'Alphabet';
+    isAscending = _tabSortAscending[currentView] ?? true;
+
     // Auto-fetch updates when switching to the updates tab
     if (currentView == AppView.updates && flatpakUpdates.isEmpty) {
       fetchUpdates();
@@ -198,6 +234,7 @@ class HomeState extends ChangeNotifier {
 
   void updateSearch(String query) {
     searchQuery = query;
+    _tabSearchQueries[currentView] = query;
     if (selectedAppId != null && !filteredApps.any((a) => a.uniqueId == selectedAppId)) {
       selectedAppId = null;
     }
@@ -207,6 +244,7 @@ class HomeState extends ChangeNotifier {
   void clearSearch() {
     searchController.clear();
     searchQuery = '';
+    _tabSearchQueries[currentView] = '';
     notifyListeners();
   }
 
@@ -224,12 +262,32 @@ class HomeState extends ChangeNotifier {
   void setSort(String sort) {
     if (sort == 'Category' && !canSortByCategory) return;
     sortBy = sort;
+    _tabSortBy[currentView] = sort;
+    _persistCurrentTabSort();
     notifyListeners();
   }
 
   void toggleSortOrder() {
     isAscending = !isAscending;
+    _tabSortAscending[currentView] = isAscending;
+    _persistCurrentTabSort();
     notifyListeners();
+  }
+
+  void _persistCurrentTabSort() {
+    if (currentView == AppView.installedApps) {
+      settings.installedSortBy = sortBy;
+      settings.installedSortAscending = isAscending;
+      draftSettings.installedSortBy = sortBy;
+      draftSettings.installedSortAscending = isAscending;
+      settings.save();
+    } else if (currentView == AppView.remoteApps) {
+      settings.remoteSortBy = sortBy;
+      settings.remoteSortAscending = isAscending;
+      draftSettings.remoteSortBy = sortBy;
+      draftSettings.remoteSortAscending = isAscending;
+      settings.save();
+    }
   }
 
   static const Duration doubleClickWindow = Duration(milliseconds: 300);
@@ -309,12 +367,179 @@ class HomeState extends ChangeNotifier {
 
   Future<void> initSettings() async {
     settings = await AppSettings.load();
+    customThemes = await _themeStorageService.loadCustomThemes();
+    customStyleThemes = await _styleThemeStorageService.loadCustomStyleThemes();
+    if (!_isValidThemeId(settings.themeMode)) {
+      settings.themeMode = SystemThemeIds.system;
+    }
+    if (!_isValidStyleThemeId(settings.styleTheme)) {
+      settings.styleTheme = BuiltInStyleThemes.defaultId;
+    }
     draftSettings = AppSettings.fromJson(settings.toJson());
+    AppTheme.seedColor.value = Color(settings.accentColor);
+    AppTheme.applyThemeSelection(themeId: settings.themeMode, customThemes: customThemes);
+    AppTheme.applyStyleSelection(styleId: settings.styleTheme, customStyleThemes: customStyleThemes);
     AppTheme.scrollbarConfig.value = AppScrollbarConfig.fromSettings(settings);
     installedAppsViewType = settings.defaultInstalledAppsView == -1 ? settings.lastInstalledAppsView : settings.defaultInstalledAppsView;
     remoteAppsViewType = settings.defaultRemoteAppsView == -1 ? settings.lastRemoteAppsView : settings.defaultRemoteAppsView;
     settings.lastInstalledAppsView = installedAppsViewType;
     settings.lastRemoteAppsView = remoteAppsViewType;
+    _tabSortBy[AppView.installedApps] = settings.installedSortBy;
+    _tabSortAscending[AppView.installedApps] = settings.installedSortAscending;
+    _tabSortBy[AppView.remoteApps] = settings.remoteSortBy;
+    _tabSortAscending[AppView.remoteApps] = settings.remoteSortAscending;
+    sortBy = _tabSortBy[currentView] ?? sortBy;
+    isAscending = _tabSortAscending[currentView] ?? isAscending;
+    notifyListeners();
+  }
+
+  bool _isValidThemeId(String id) {
+    if (SystemThemeIds.isSystemTheme(id)) return true;
+    if (BuiltInColorThemes.findById(id) != null) return true;
+    return customThemes.any((t) => t.id == id);
+  }
+
+  bool _isValidStyleThemeId(String id) {
+    if (BuiltInStyleThemes.findById(id) != null) return true;
+    return customStyleThemes.any((s) => s.id == id);
+  }
+
+  /// Resolves a preset or custom theme by [id], or returns null for built-in system modes.
+  AppColorTheme? findColorThemeById(String id) {
+    final preset = BuiltInColorThemes.findById(id);
+    if (preset != null) return preset;
+    for (final custom in customThemes) {
+      if (custom.id == id) return custom;
+    }
+    return null;
+  }
+
+  /// Resolves a built-in or user custom style theme by [id].
+  AppStyleTheme? findStyleThemeById(String id) {
+    final builtIn = BuiltInStyleThemes.findById(id);
+    if (builtIn != null) return builtIn;
+    for (final custom in customStyleThemes) {
+      if (custom.id == id) return custom;
+    }
+    return null;
+  }
+
+  /// Creates or updates a user-owned custom style theme and persists it immediately to `style_themes.json`.
+  Future<void> saveCustomStyleTheme(AppStyleTheme style, {bool selectInDraft = false}) async {
+    if (style.isBuiltIn || BuiltInStyleThemes.findById(style.id) != null) {
+      return;
+    }
+    final sanitized = style.copyWith(isBuiltIn: false);
+    final index = customStyleThemes.indexWhere((s) => s.id == sanitized.id);
+    if (index != -1) {
+      customStyleThemes = [
+        for (int i = 0; i < customStyleThemes.length; i++) i == index ? sanitized : customStyleThemes[i],
+      ];
+    } else {
+      customStyleThemes = [...customStyleThemes, sanitized];
+    }
+    await _styleThemeStorageService.saveCustomStyleThemes(customStyleThemes);
+
+    if (selectInDraft) {
+      draftSettings.styleTheme = sanitized.id;
+      if (draftSettings.applyLinkedColorTheme &&
+          sanitized.linkedColorThemeId != null &&
+          _isValidThemeId(sanitized.linkedColorThemeId!)) {
+        draftSettings.themeMode = sanitized.linkedColorThemeId!;
+        AppTheme.applyThemeSelection(themeId: draftSettings.themeMode, customThemes: customThemes);
+      }
+    }
+    if (draftSettings.styleTheme == sanitized.id || settings.styleTheme == sanitized.id) {
+      AppTheme.applyStyleSelection(styleId: draftSettings.styleTheme, customStyleThemes: customStyleThemes);
+    }
+    notifyListeners();
+  }
+
+  /// Deletes a user-owned custom style theme and falls back to `Default` if it was active.
+  Future<void> deleteCustomStyleTheme(String styleId) async {
+    if (BuiltInStyleThemes.findById(styleId) != null) {
+      return;
+    }
+    final beforeLen = customStyleThemes.length;
+    customStyleThemes = customStyleThemes.where((s) => s.id != styleId).toList();
+    if (customStyleThemes.length == beforeLen) return;
+    await _styleThemeStorageService.saveCustomStyleThemes(customStyleThemes);
+
+    bool savedSettingsChanged = false;
+    if (settings.styleTheme == styleId) {
+      settings.styleTheme = BuiltInStyleThemes.defaultId;
+      savedSettingsChanged = true;
+    }
+    if (draftSettings.styleTheme == styleId) {
+      draftSettings.styleTheme = BuiltInStyleThemes.defaultId;
+    }
+    if (savedSettingsChanged) {
+      await settings.save();
+    }
+    AppTheme.applyStyleSelection(styleId: draftSettings.styleTheme, customStyleThemes: customStyleThemes);
+    notifyListeners();
+  }
+
+  /// Creates or updates a user-owned custom theme and persists it immediately to `themes.json`.
+  Future<void> saveCustomTheme(AppColorTheme theme, {bool selectInDraft = false}) async {
+    if (theme.isBuiltIn || SystemThemeIds.isSystemTheme(theme.id) || BuiltInColorThemes.findById(theme.id) != null) {
+      return;
+    }
+    final sanitized = theme.copyWith(isBuiltIn: false);
+    final index = customThemes.indexWhere((t) => t.id == sanitized.id);
+    if (index != -1) {
+      customThemes = [
+        for (int i = 0; i < customThemes.length; i++) i == index ? sanitized : customThemes[i],
+      ];
+    } else {
+      customThemes = [...customThemes, sanitized];
+    }
+    await _themeStorageService.saveCustomThemes(customThemes);
+
+    if (selectInDraft) {
+      draftSettings.themeMode = sanitized.id;
+    }
+    if (draftSettings.themeMode == sanitized.id || settings.themeMode == sanitized.id) {
+      AppTheme.applyThemeSelection(themeId: draftSettings.themeMode, customThemes: customThemes);
+    }
+    notifyListeners();
+  }
+
+  /// Deletes a user-owned custom theme and falls back to `Default` if it was active.
+  Future<void> deleteCustomTheme(String themeId) async {
+    if (SystemThemeIds.isSystemTheme(themeId) || BuiltInColorThemes.findById(themeId) != null) {
+      return;
+    }
+    final beforeLen = customThemes.length;
+    customThemes = customThemes.where((t) => t.id != themeId).toList();
+    if (customThemes.length == beforeLen) return;
+    await _themeStorageService.saveCustomThemes(customThemes);
+
+    bool savedSettingsChanged = false;
+    if (settings.themeMode == themeId) {
+      settings.themeMode = SystemThemeIds.system;
+      savedSettingsChanged = true;
+    }
+    if (draftSettings.themeMode == themeId) {
+      draftSettings.themeMode = SystemThemeIds.system;
+    }
+    if (savedSettingsChanged) {
+      await settings.save();
+    }
+    bool styleLinksChanged = false;
+    final updatedStyles = customStyleThemes.map((style) {
+      if (style.linkedColorThemeId == themeId) {
+        styleLinksChanged = true;
+        return style.copyWith(clearLinkedColorTheme: true);
+      }
+      return style;
+    }).toList();
+    if (styleLinksChanged) {
+      customStyleThemes = updatedStyles;
+      await _styleThemeStorageService.saveCustomStyleThemes(customStyleThemes);
+      AppTheme.applyStyleSelection(styleId: draftSettings.styleTheme, customStyleThemes: customStyleThemes);
+    }
+    AppTheme.applyThemeSelection(themeId: draftSettings.themeMode, customThemes: customThemes);
     notifyListeners();
   }
 
@@ -325,6 +550,8 @@ class HomeState extends ChangeNotifier {
     bool? animateScrollToSelected,
     String? defaultInstallScope,
     String? themeMode,
+    String? styleTheme,
+    bool? applyLinkedColorTheme,
     int? accentColor,
     double? textScale,
     bool? scrollbarShowArrows,
@@ -360,9 +587,24 @@ class HomeState extends ChangeNotifier {
     if (doubleClickMainAction != null) draftSettings.doubleClickMainAction = doubleClickMainAction;
     if (animateScrollToSelected != null) draftSettings.animateScrollToSelected = animateScrollToSelected;
     if (defaultInstallScope != null) draftSettings.defaultInstallScope = defaultInstallScope;
+    if (applyLinkedColorTheme != null) {
+      draftSettings.applyLinkedColorTheme = applyLinkedColorTheme;
+    }
     if (themeMode != null) {
-      draftSettings.themeMode = themeMode;
-      AppTheme.themeMode.value = AppTheme.parseThemeMode(themeMode);
+      draftSettings.themeMode = _isValidThemeId(themeMode) ? themeMode : SystemThemeIds.system;
+      AppTheme.applyThemeSelection(themeId: draftSettings.themeMode, customThemes: customThemes);
+    }
+    if (styleTheme != null) {
+      final resolvedStyleId = _isValidStyleThemeId(styleTheme) ? styleTheme : BuiltInStyleThemes.defaultId;
+      draftSettings.styleTheme = resolvedStyleId;
+      AppTheme.applyStyleSelection(styleId: resolvedStyleId, customStyleThemes: customStyleThemes);
+      if (themeMode == null && draftSettings.applyLinkedColorTheme) {
+        final linkedColorId = findStyleThemeById(resolvedStyleId)?.linkedColorThemeId;
+        if (linkedColorId != null && _isValidThemeId(linkedColorId)) {
+          draftSettings.themeMode = linkedColorId;
+          AppTheme.applyThemeSelection(themeId: linkedColorId, customThemes: customThemes);
+        }
+      }
     }
     if (accentColor != null) {
       draftSettings.accentColor = accentColor;
@@ -443,8 +685,9 @@ class HomeState extends ChangeNotifier {
 
   void cancelSettings() {
     draftSettings = AppSettings.fromJson(settings.toJson());
-    AppTheme.themeMode.value = AppTheme.parseThemeMode(settings.themeMode);
     AppTheme.seedColor.value = Color(settings.accentColor);
+    AppTheme.applyThemeSelection(themeId: settings.themeMode, customThemes: customThemes);
+    AppTheme.applyStyleSelection(styleId: settings.styleTheme, customStyleThemes: customStyleThemes);
     AppTheme.textScale.value = settings.textScale;
     AppTheme.scrollbarConfig.value = AppScrollbarConfig.fromSettings(settings);
     windowManager.setMinimumSize(Size(900 + (settings.textScale - 1.0) * 300, 650 + (settings.textScale - 1.0) * 300));
@@ -457,8 +700,9 @@ class HomeState extends ChangeNotifier {
     draftSettings = AppSettings();
     draftSettings.windowWidth = currentWidth;
     draftSettings.windowHeight = currentHeight;
-    AppTheme.themeMode.value = AppTheme.parseThemeMode(draftSettings.themeMode);
     AppTheme.seedColor.value = Color(draftSettings.accentColor);
+    AppTheme.applyThemeSelection(themeId: draftSettings.themeMode, customThemes: customThemes);
+    AppTheme.applyStyleSelection(styleId: draftSettings.styleTheme, customStyleThemes: customStyleThemes);
     AppTheme.textScale.value = draftSettings.textScale;
     AppTheme.scrollbarConfig.value = AppScrollbarConfig.fromSettings(draftSettings);
     windowManager.setMinimumSize(Size(900 + (draftSettings.textScale - 1.0) * 300, 650 + (draftSettings.textScale - 1.0) * 300));
@@ -593,10 +837,20 @@ class HomeState extends ChangeNotifier {
     log('Fetching flatpak list...');
     try {
       final List<FlatpakApp> parsedApps = await _flatpakService.getInstalledApps();
+      final Map<String, InstalledAppMetadata> storedMeta = await _installedMetadataService.loadAll();
 
       if (parsedApps.isNotEmpty) {
         log('Successfully loaded ${parsedApps.length} applications.');
-        flatpakInstalledApps = parsedApps;
+        flatpakInstalledApps = parsedApps.map((app) {
+          final meta = storedMeta[app.application];
+          if (meta == null) return app;
+          final versionMatches = meta.version == null || app.version.isEmpty || meta.version == app.version;
+          if (!versionMatches) return app;
+          return app.copyWith(
+            releaseDate: meta.releaseDate,
+            downloadSize: meta.downloadSize,
+          );
+        }).toList();
         _updateRemoteAppsInstalledStatus();
         isLoading = false;
       } else {
@@ -817,9 +1071,11 @@ class HomeState extends ChangeNotifier {
   }
 
   // --- Task Queue Management ---
+  int _taskIdCounter = 0;
 
   void _addTask(TaskType type, String name, String details) {
-    final task = BackgroundTask(id: DateTime.now().millisecondsSinceEpoch.toString(), type: type, name: name, details: details);
+    final id = '${DateTime.now().microsecondsSinceEpoch}_${_taskIdCounter++}';
+    final task = BackgroundTask(id: id, type: type, name: name, details: details);
     taskQueue.add(task);
     log('Queued task: ${type.name} for $name');
     notifyListeners();
@@ -922,6 +1178,7 @@ class HomeState extends ChangeNotifier {
     completedTasks.add(currentTask!);
 
     if (exitCode == 0) {
+      await _updateInstalledMetadataForTask(currentTask!);
       if (currentTask!.type != TaskType.update) {
         await fetchFlatpakList();
       }
@@ -940,6 +1197,49 @@ class HomeState extends ChangeNotifier {
     notifyListeners();
 
     _processQueue();
+  }
+
+  /// Persists remote release date and download size when an install/update/migrate
+  /// succeeds, and removes stored metadata on uninstall.
+  Future<void> _updateInstalledMetadataForTask(BackgroundTask task) async {
+    final details = task.details;
+    if (details == null || details.isEmpty) return;
+
+    switch (task.type) {
+      case TaskType.install:
+        final appId = details.split('|').first;
+        await _saveRemoteMetadataForAppId(appId);
+        break;
+      case TaskType.update:
+        await _saveRemoteMetadataForAppId(details);
+        break;
+      case TaskType.migrate:
+        final parts = details.split('->');
+        if (parts.length == 2) {
+          await _installedMetadataService.removeRecord(parts[0]);
+          await _saveRemoteMetadataForAppId(parts[1]);
+        }
+        break;
+      case TaskType.uninstall:
+        final appId = details.split('|').first;
+        await _installedMetadataService.removeRecord(appId);
+        break;
+      default:
+        break;
+    }
+  }
+
+  Future<void> _saveRemoteMetadataForAppId(String appId) async {
+    final remote = remoteApps.where((r) => r.flatpakAppId == appId).firstOrNull;
+    if (remote == null) return;
+    final meta = InstalledAppMetadata(
+      version: remote.currentReleaseVersion,
+      releaseDate: remote.currentReleaseDate,
+      downloadSize: remote.size,
+    );
+    if (!meta.isEmpty) {
+      await _installedMetadataService.saveRecord(appId, meta);
+    }
   }
 
   Future<void> updateApp(FlatpakApp app) async {

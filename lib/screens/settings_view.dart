@@ -1,6 +1,12 @@
 import 'package:flutter/material.dart';
 import '../components/app_dropdown.dart';
+import '../components/style_theme_manager_dialog.dart';
+import '../components/styled_surface.dart';
+import '../components/theme_manager_dialog.dart';
+import '../models/app_color_theme.dart';
 import '../models/app_settings.dart';
+import '../models/app_style_theme.dart';
+import '../models/theme_surface_spec.dart';
 import '../state/home_state.dart';
 import '../utils/app_research_launcher.dart';
 
@@ -11,15 +17,27 @@ class SettingsView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final sectionDivider = Divider(height: 32, thickness: 1.0, color: Theme.of(context).dividerColor);
+    final style = AppStyleThemeData.of(context);
+    final customColors = Theme.of(context).extension<AppCustomThemeColors>();
+    final settingsColors = AppCustomThemeColors.resolveForContext(context, ThemeRegionId.settingsPage);
+    final bool hasCustomSettingsPage = !style.isDefault ||
+        (customColors?.regionOverrides.containsKey(ThemeRegionId.settingsPage) ?? false);
+    final sectionDivider = Divider(
+      height: 32,
+      thickness: 1.0,
+      color: hasCustomSettingsPage ? settingsColors.borderBottom : Theme.of(context).dividerColor,
+    );
 
-    return SingleChildScrollView(
+    final scrollView = SingleChildScrollView(
       controller: state.scrollController,
-      padding: const EdgeInsets.all(32.0),
+      padding: EdgeInsets.all(style.isDefault ? 32.0 : (style.internalPadding * 2.4).clamp(16.0, 36.0)),
       child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Application Settings', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+            Text(
+              'Application Settings',
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: settingsColors.text),
+            ),
             const SizedBox(height: 24),
 
             // --- General Settings ---
@@ -153,16 +171,118 @@ class SettingsView extends StatelessWidget {
             _SettingsSection(
               title: 'Appearance',
               children: [
-                _SettingsDropdownRow<String>(
-                  title: 'Theme Mode',
-                  subtitle: 'Select the overall color theme of the application.',
-                  value: state.draftSettings.themeMode,
-                  items: const [
-                    AppDropdownOption(value: 'system', label: 'Default'),
-                    AppDropdownOption(value: 'light', label: 'Light Mode'),
-                    AppDropdownOption(value: 'dark', label: 'Dark Mode'),
-                  ],
-                  onChanged: (value) => state.updateDraftSettings(themeMode: value),
+                _SettingsControlRow(
+                  title: 'Interface Color Theme',
+                  subtitle: 'Select a built-in system mode, preset theme, or one of your custom color themes.',
+                  control: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      AppDropdown<String>(
+                        key: const Key('settings_interface_theme_dropdown'),
+                        width: 210,
+                        triggerHeight: 34,
+                        fontSize: 13.5,
+                        borderRadius: 6.0,
+                        triggerBackgroundColor: Theme.of(context).cardColor,
+                        value: state.draftSettings.themeMode,
+                        items: [
+                          const AppDropdownOption(value: SystemThemeIds.system, label: 'Default', trailingText: 'System'),
+                          const AppDropdownOption(value: SystemThemeIds.light, label: 'Light Mode', trailingText: 'System'),
+                          const AppDropdownOption(value: SystemThemeIds.dark, label: 'Dark Mode', trailingText: 'System'),
+                          ...([
+                            for (final preset in BuiltInColorThemes.lightPresets)
+                              AppDropdownOption(value: preset.id, label: preset.name, trailingText: 'Light'),
+                            for (final preset in BuiltInColorThemes.darkPresets)
+                              AppDropdownOption(value: preset.id, label: preset.name, trailingText: 'Dark'),
+                            for (final preset in BuiltInColorThemes.classicPresets)
+                              AppDropdownOption(value: preset.id, label: preset.name, trailingText: 'Classic'),
+                            for (final custom in state.customThemes)
+                              AppDropdownOption(value: custom.id, label: custom.name, trailingText: 'Custom'),
+                          ]..sort((a, b) => b.label.toLowerCase().compareTo(a.label.toLowerCase()))),
+                        ],
+                        onChanged: (value) => state.updateDraftSettings(themeMode: value),
+                      ),
+                      const SizedBox(width: 8),
+                      SizedBox(
+                        width: 156,
+                        height: 34,
+                        child: OutlinedButton.icon(
+                          key: const Key('settings_manage_themes_button'),
+                          onPressed: () {
+                            showDialog(
+                              context: context,
+                              builder: (context) => ThemeManagerDialog(state: state),
+                            );
+                          },
+                          icon: const Icon(Icons.palette_outlined, size: 16),
+                          label: const Text('Manage Themes', maxLines: 1, overflow: TextOverflow.ellipsis),
+                          style: OutlinedButton.styleFrom(
+                            visualDensity: VisualDensity.compact,
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                _SettingsControlRow(
+                  title: 'Interface Style Theme',
+                  subtitle: 'Control component shapes, corner radii, borders, bevels, shadows, glossiness, and window chrome.',
+                  control: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      AppDropdown<String>(
+                        key: const Key('settings_interface_style_dropdown'),
+                        width: 210,
+                        triggerHeight: 34,
+                        fontSize: 13.5,
+                        borderRadius: 6.0,
+                        triggerBackgroundColor: Theme.of(context).cardColor,
+                        value: state.draftSettings.styleTheme,
+                        items: [
+                          const AppDropdownOption(
+                            value: BuiltInStyleThemes.defaultId,
+                            label: 'Default',
+                            trailingText: 'Built-in',
+                          ),
+                          ...([
+                            for (final preset in BuiltInStyleThemes.presets)
+                              AppDropdownOption(value: preset.id, label: preset.name, trailingText: 'Preset'),
+                            for (final custom in state.customStyleThemes)
+                              AppDropdownOption(value: custom.id, label: custom.name, trailingText: 'Custom'),
+                          ]..sort((a, b) => b.label.toLowerCase().compareTo(a.label.toLowerCase()))),
+                        ],
+                        onChanged: (value) => state.updateDraftSettings(styleTheme: value),
+                      ),
+                      const SizedBox(width: 8),
+                      SizedBox(
+                        width: 156,
+                        height: 34,
+                        child: OutlinedButton.icon(
+                          key: const Key('settings_manage_style_themes_button'),
+                          onPressed: () {
+                            showDialog(
+                              context: context,
+                              builder: (context) => StyleThemeManagerDialog(state: state),
+                            );
+                          },
+                          icon: const Icon(Icons.layers_outlined, size: 16),
+                          label: const Text('Manage Styles', maxLines: 1, overflow: TextOverflow.ellipsis),
+                          style: OutlinedButton.styleFrom(
+                            visualDensity: VisualDensity.compact,
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                _SettingsCheckboxRow(
+                  key: const Key('settings_apply_linked_color_theme_toggle'),
+                  title: 'Apply Linked Color Theme Automatically',
+                  subtitle: 'When selecting a style theme with a linked color palette, automatically switch the Interface Color Theme.',
+                  value: state.draftSettings.applyLinkedColorTheme,
+                  onChanged: (value) => state.updateDraftSettings(applyLinkedColorTheme: value),
                 ),
                 _SettingsDropdownRow<double>(
                   title: 'Font Scale',
@@ -176,24 +296,36 @@ class SettingsView extends StatelessWidget {
                   ],
                   onChanged: (value) => state.updateDraftSettings(textScale: value),
                 ),
-                _SettingsControlRow(
-                  title: 'Accent Color',
-                  subtitle: 'Choose a primary accent color for the interface.',
-                  control: Wrap(
-                    spacing: 12,
-                    runSpacing: 8,
-                    children: [
-                      _AccentColorOption(colorValue: 0xFF9BA2FF, state: state), // Purple
-                      _AccentColorOption(colorValue: 0xFF7AE190, state: state), // Green
-                      _AccentColorOption(colorValue: 0xFF86B0FF, state: state), // Blue
-                      _AccentColorOption(colorValue: 0xFFFF994A, state: state), // Orange
-                      _AccentColorOption(colorValue: 0xFFF472B6, state: state), // Pink
-                      _AccentColorOption(colorValue: 0xFFEF4444, state: state), // Red
-                      _AccentColorOption(colorValue: 0xFF14B8A6, state: state), // Teal
-                      _AccentColorOption(colorValue: 0xFF6366F1, state: state), // Indigo
-                      _AccentColorOption(colorValue: 0xFF6B7280, state: state), // Grey
-                    ],
-                  ),
+                Builder(
+                  builder: (context) {
+                    final accentEnabled = SystemThemeIds.isSystemTheme(state.draftSettings.themeMode);
+                    return _SettingsControlRow(
+                      key: const Key('settings_accent_color_row'),
+                      title: 'Accent Color',
+                      subtitle: accentEnabled
+                          ? 'Choose a primary accent color for the interface.'
+                          : 'Applies only to Default, Light Mode, and Dark Mode themes.',
+                      enabled: accentEnabled,
+                      control: Opacity(
+                        opacity: accentEnabled ? 1.0 : 0.4,
+                        child: Wrap(
+                          spacing: 12,
+                          runSpacing: 8,
+                          children: [
+                            _AccentColorOption(colorValue: 0xFF9BA2FF, state: state, enabled: accentEnabled), // Purple
+                            _AccentColorOption(colorValue: 0xFF7AE190, state: state, enabled: accentEnabled), // Green
+                            _AccentColorOption(colorValue: 0xFF86B0FF, state: state, enabled: accentEnabled), // Blue
+                            _AccentColorOption(colorValue: 0xFFFF994A, state: state, enabled: accentEnabled), // Orange
+                            _AccentColorOption(colorValue: 0xFFF472B6, state: state, enabled: accentEnabled), // Pink
+                            _AccentColorOption(colorValue: 0xFFEF4444, state: state, enabled: accentEnabled), // Red
+                            _AccentColorOption(colorValue: 0xFF14B8A6, state: state, enabled: accentEnabled), // Teal
+                            _AccentColorOption(colorValue: 0xFF6366F1, state: state, enabled: accentEnabled), // Indigo
+                            _AccentColorOption(colorValue: 0xFF6B7280, state: state, enabled: accentEnabled), // Grey
+                          ],
+                        ),
+                      ),
+                    );
+                  },
                 ),
               ],
             ),
@@ -387,6 +519,18 @@ class SettingsView extends StatelessWidget {
         ],
       ),
     );
+
+    if (!hasCustomSettingsPage) {
+      return scrollView;
+    }
+
+    return StyledRegionBox(
+      region: ThemeRegionId.settingsPage,
+      regionColorsOverride: settingsColors,
+      showShadow: false,
+      showGloss: false,
+      child: scrollView,
+    );
   }
 }
 
@@ -400,19 +544,25 @@ class _SettingsSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final style = AppStyleThemeData.of(context);
+    final settingsSpec = style.resolveRegion(ThemeRegionId.settingsPage);
+    final settingsColors = AppCustomThemeColors.resolveForContext(context, ThemeRegionId.settingsPage);
     final isDark = theme.brightness == Brightness.dark;
-    final stripeColor = theme.colorScheme.onSurface.withValues(alpha: isDark ? 0.045 : 0.035);
-    final hairlineColor = theme.dividerColor.withValues(alpha: 0.45);
+    final stripeColor = style.isDefault
+        ? theme.colorScheme.onSurface.withValues(alpha: isDark ? 0.045 : 0.035)
+        : settingsColors.surface2.withValues(alpha: 0.65);
+    final hairlineColor = (style.isDefault ? theme.dividerColor : settingsColors.borderBottom).withValues(alpha: 0.45);
+    final sectionRadius = style.isDefault ? 8.0 : style.resolveCornerRadius(settingsSpec.border.cornerRadius);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (title != null) ...[
-          Text(title!, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          Text(title!, style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: settingsColors.text)),
           const SizedBox(height: 12),
         ],
         ClipRRect(
-          borderRadius: BorderRadius.circular(8.0),
+          borderRadius: BorderRadius.circular(sectionRadius),
           child: Column(
             children: [
               for (int i = 0; i < children.length; i++) ...[
@@ -466,6 +616,7 @@ class _SettingsControlRow extends StatelessWidget {
   final bool enabled;
 
   const _SettingsControlRow({
+    super.key,
     required this.title,
     required this.subtitle,
     required this.control,
@@ -722,14 +873,15 @@ class _SettingsTextFieldRowState extends State<_SettingsTextFieldRow> {
 class _AccentColorOption extends StatelessWidget {
   final int colorValue;
   final HomeState state;
+  final bool enabled;
 
-  const _AccentColorOption({required this.colorValue, required this.state});
+  const _AccentColorOption({required this.colorValue, required this.state, this.enabled = true});
 
   @override
   Widget build(BuildContext context) {
     final isSelected = state.draftSettings.accentColor == colorValue;
     return InkWell(
-      onTap: () => state.updateDraftSettings(accentColor: colorValue),
+      onTap: enabled ? () => state.updateDraftSettings(accentColor: colorValue) : null,
       borderRadius: BorderRadius.circular(24),
       child: Container(
         width: 36,

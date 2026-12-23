@@ -1,7 +1,13 @@
 import 'package:flutter/material.dart';
 import '../components/selected_app_header_title.dart';
+import '../components/styled_surface.dart';
+import '../main.dart';
+import '../models/app_color_theme.dart';
+import '../models/app_style_theme.dart';
 import '../models/flatpak_app.dart';
+import '../models/theme_surface_spec.dart';
 import '../state/home_state.dart';
+import 'custom_action_button.dart';
 
 /// A contextual action panel for the updates view, allowing users to process individual or all available updates.
 class UpdatesActionPanel extends StatelessWidget {
@@ -19,11 +25,26 @@ class UpdatesActionPanel extends StatelessWidget {
 
     final bool hasSelection = selectedUpdate != null;
     final bool hasUpdates = state.filteredUpdates.isNotEmpty;
+    final theme = Theme.of(context);
+    final semanticColors = theme.extension<SemanticColors>();
+    final customColors = theme.extension<AppCustomThemeColors>();
+    final style = AppStyleThemeData.of(context);
+    final regionColors = AppCustomThemeColors.resolveForContext(context, ThemeRegionId.actionsBar);
+    final effectiveRegionColors = (customColors == null && !hasSelection)
+        ? regionColors.copyWith(
+            surface1: theme.brightness == Brightness.dark ? Colors.grey[800]! : Colors.grey[300]!,
+          )
+        : regionColors;
+    final vPad = style.isDefault ? 8.0 : (style.internalPadding * 0.75).clamp(4.0, 14.0);
+    final gap = style.isDefault ? 8.0 : style.elementMargin.clamp(4.0, 14.0);
 
-    return Container(
+    return StyledRegionBox(
+      region: ThemeRegionId.actionsBar,
+      regionColorsOverride: effectiveRegionColors,
       width: double.infinity,
-      color: hasSelection ? Theme.of(context).colorScheme.inversePrimary : Colors.grey[300],
-      padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+      padding: EdgeInsets.symmetric(horizontal: 16.0, vertical: vPad),
+      showShadow: false,
+      showGloss: false,
       child: Row(
         children: [
           Expanded(
@@ -32,7 +53,9 @@ class UpdatesActionPanel extends StatelessWidget {
               children: [
                 SelectedAppHeaderTitle(
                   title: hasSelection ? selectedUpdate.name : 'No Update Selected',
-                  color: hasSelection ? Colors.black : Colors.grey[600]!,
+                  color: hasSelection
+                      ? (customColors?.actionBarTitleText ?? theme.colorScheme.onSurface)
+                      : (customColors?.actionBarSubtitleText ?? theme.colorScheme.onSurfaceVariant),
                   onTap: hasSelection
                       ? (onAppNameTap ??
                             () {
@@ -51,17 +74,17 @@ class UpdatesActionPanel extends StatelessWidget {
                 ),
                 Text(
                   hasSelection
-                      ? (selectedUpdate.eolMessage != null ? '⚠️ End of Life / Migration' : 'New Version: ${selectedUpdate.version}')
-                      : "Select an update from the list or process all",
-                  style: const TextStyle(fontSize: 12, color: Colors.black54),
+                      ? (selectedUpdate.eolMessage != null ? 'End of Life / Migration' : 'New Version: ${selectedUpdate.version}')
+                      : 'Select an update from the list or process all',
+                  style: TextStyle(fontSize: 12, color: customColors?.actionBarSubtitleText ?? theme.colorScheme.onSurfaceVariant),
                 ),
               ],
             ),
           ),
-          _buildActionButton(
+          CustomActionButton(
             icon: Icons.update,
             label: 'Process Selected',
-            color: const Color(0xFF86B0FF),
+            color: semanticColors?.infoButton ?? const Color(0xFF86B0FF),
             onPressed: hasSelection
                 ? () {
                     if (selectedUpdate!.eolMessage != null) {
@@ -76,32 +99,15 @@ class UpdatesActionPanel extends StatelessWidget {
                   }
                 : null,
           ),
-          const SizedBox(width: 8),
-          _buildActionButton(
+          SizedBox(width: gap),
+          CustomActionButton(
             icon: Icons.system_update_alt,
             label: 'Process All Shown',
-            color: const Color(0xFF7AE190),
+            color: semanticColors?.successButton ?? const Color(0xFF7AE190),
             onPressed: hasUpdates ? () => state.updateAllApps() : null,
           ),
         ],
       ),
-    );
-  }
-
-  Widget _buildActionButton({required IconData icon, required String label, required Color color, required VoidCallback? onPressed}) {
-    return ElevatedButton.icon(
-      icon: Icon(icon, size: 20),
-      label: Text(label),
-      style: ButtonStyle(
-        elevation: MaterialStateProperty.resolveWith((states) => states.contains(MaterialState.disabled) ? 0.0 : 3.0),
-        shadowColor: MaterialStateProperty.all(Colors.black),
-        side: MaterialStateProperty.resolveWith(
-          (states) => BorderSide(color: states.contains(MaterialState.disabled) ? Colors.grey[400]! : Colors.black45, width: 1.0),
-        ),
-        backgroundColor: MaterialStateProperty.resolveWith((states) => states.contains(MaterialState.disabled) ? Colors.grey[200] : color),
-        foregroundColor: MaterialStateProperty.all(onPressed != null ? Colors.black : Colors.grey),
-      ),
-      onPressed: onPressed,
     );
   }
 }

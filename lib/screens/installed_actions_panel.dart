@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 import '../components/selected_app_header_title.dart';
+import '../components/styled_surface.dart';
+import '../models/app_color_theme.dart';
+import '../models/app_style_theme.dart';
+import '../models/theme_surface_spec.dart';
 import '../../models/flatpak_app.dart';
 import 'custom_action_button.dart';
 import '../main.dart'; // Import to access SemanticColors
@@ -24,13 +28,24 @@ class ActionsPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final semanticColors = Theme.of(context).extension<SemanticColors>()!;
+    final customColors = Theme.of(context).extension<AppCustomThemeColors>();
+    final style = AppStyleThemeData.of(context);
+    final regionColors = AppCustomThemeColors.resolveForContext(context, ThemeRegionId.actionsBar);
+    final effectiveRegionColors = (customColors == null && selectedApp == null)
+        ? regionColors.copyWith(
+            surface1: Theme.of(context).brightness == Brightness.dark ? Colors.grey[800]! : Colors.grey[300]!,
+          )
+        : regionColors;
+    final vPad = style.isDefault ? 8.0 : (style.internalPadding * 0.75).clamp(4.0, 14.0);
+    final gap = style.isDefault ? 8.0 : style.elementMargin.clamp(4.0, 14.0);
 
-    return Container(
+    return StyledRegionBox(
+      region: ThemeRegionId.actionsBar,
+      regionColorsOverride: effectiveRegionColors,
       width: double.infinity,
-      color: selectedApp != null
-          ? Theme.of(context).colorScheme.inversePrimary
-          : (Theme.of(context).brightness == Brightness.dark ? Colors.grey[800] : Colors.grey[300]), // Dim the background if nothing is selected
-      padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+      padding: EdgeInsets.symmetric(horizontal: 16.0, vertical: vPad),
+      showShadow: false,
+      showGloss: false,
       child: Row(
         children: [
           Expanded(
@@ -39,22 +54,20 @@ class ActionsPanel extends StatelessWidget {
               children: [
                 SelectedAppHeaderTitle(
                   title: selectedApp?.name ?? 'No App Selected',
-                  color: selectedApp != null
-                      ? Theme.of(context).colorScheme.onSurface
-                      : Theme.of(context).colorScheme.onSurfaceVariant,
+                  color: selectedApp != null ? regionColors.text : regionColors.subText,
                   onTap: selectedApp != null ? onAppNameTap : null,
                 ),
                 Text(
                   selectedApp?.categories.join(' • ') ?? "Select an app from the list",
-                  style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                  style: TextStyle(fontSize: 12, color: regionColors.subText),
                 ),
               ],
             ),
           ),
           CustomActionButton(icon: Icons.play_arrow, label: 'Execute', color: semanticColors.successButton, onPressed: onExecute),
-          const SizedBox(width: 8),
+          SizedBox(width: gap),
           CustomActionButton(icon: Icons.info_outline, label: 'Details', color: semanticColors.infoButton, onPressed: onDetails),
-          const SizedBox(width: 8),
+          SizedBox(width: gap),
           CustomActionButton(icon: Icons.delete_outline, label: 'Uninstall', color: semanticColors.warningButton, onPressed: onUninstall),
         ],
       ),
