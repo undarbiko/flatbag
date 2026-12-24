@@ -5,6 +5,7 @@ import '../components/app_scrollbar.dart';
 import '../components/remote_statistics_tab.dart';
 import '../components/research_app_button.dart';
 import '../components/styled_dialog_shell.dart';
+import '../l10n/l10n_helper.dart';
 import '../models/app_color_theme.dart';
 import '../models/app_settings.dart';
 import '../models/flatpak_remote_app.dart';
@@ -56,7 +57,7 @@ class _RemoteAppDetailsDialogState extends State<RemoteAppDetailsDialog> {
   Widget build(BuildContext context) {
     final size = MediaQuery.of(context).size;
     return StyledDialogShell(
-      title: 'App Details',
+      title: l10nOf(context).dialogAppDetailsTitle,
       width: size.width * 0.8,
       height: size.height * 0.8,
       child: DefaultTabController(
@@ -92,7 +93,7 @@ class _RemoteAppDetailsDialogState extends State<RemoteAppDetailsDialog> {
                                   padding: const EdgeInsets.only(left: 8.0),
                                   child: CustomActionButton(
                                     icon: Icons.download,
-                                    label: 'Install',
+                                    label: l10nOf(context).btnInstall,
                                     color: Theme.of(context).extension<SemanticColors>()!.successButton,
                                     onPressed: () {
                                       Navigator.pop(context);
@@ -117,12 +118,12 @@ class _RemoteAppDetailsDialogState extends State<RemoteAppDetailsDialog> {
                 ),
               ),
               // --- Tab Navigation ---
-              const StyledPopupTabBar(
+              StyledPopupTabBar(
                 tabs: [
-                  Tab(text: 'Details'),
-                  Tab(text: 'Screenshots'),
-                  Tab(text: 'Online Data'),
-                  Tab(text: 'Statistics'),
+                  Tab(text: l10nOf(context).tabDetails),
+                  Tab(text: l10nOf(context).tabScreenshots),
+                  Tab(text: l10nOf(context).tabOnlineData),
+                  Tab(text: l10nOf(context).tabStatistics),
                 ],
               ),
               // --- Tab Views ---
@@ -165,7 +166,7 @@ class _RemoteAppDetailsDialogState extends State<RemoteAppDetailsDialog> {
                           ),
                         CustomActionButton(
                           icon: Icons.exit_to_app,
-                          label: 'Close',
+                          label: l10nOf(context).btnClose,
                           color: Theme.of(context).extension<AppCustomThemeColors>()?.buttonNormal ??
                               (Theme.of(context).brightness == Brightness.dark ? Colors.grey[800]! : Colors.grey[300]!),
                           textColor: Theme.of(context).extension<AppCustomThemeColors>()?.buttonText ??
@@ -209,13 +210,13 @@ class _RemoteAppDetailsDialogState extends State<RemoteAppDetailsDialog> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Description', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+            Text(l10nOf(context).detailsDescriptionTitle, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
             const SizedBox(height: 16),
             SelectableText(cleanDescription(widget.app.description ?? 'No description available.')),
             const SizedBox(height: 24),
             const Divider(),
             const SizedBox(height: 16),
-            const Text('Safety & Development', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+            Text(l10nOf(context).safetyTitle, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
             const SizedBox(height: 16),
             if (widget.dataFetcher != null) ...[
               FutureBuilder<Map<String, dynamic>?>(
@@ -225,7 +226,7 @@ class _RemoteAppDetailsDialogState extends State<RemoteAppDetailsDialog> {
                     return const Center(child: CircularProgressIndicator());
                   }
                   if (!snapshot.hasData || snapshot.data == null || snapshot.data!.isEmpty) {
-                    return const Text('Safety details not available.', style: TextStyle(color: Colors.grey));
+                    return Text(l10nOf(context).safetyUnavailable, style: const TextStyle(color: Colors.grey));
                   }
 
                   final data = snapshot.data!;
@@ -256,10 +257,10 @@ class _RemoteAppDetailsDialogState extends State<RemoteAppDetailsDialog> {
                     _SafetyBadge(
                       icon: isVerified ? Icons.verified : Icons.people_alt,
                       iconColor: isVerified ? Colors.blue : Colors.grey[600]!,
-                      title: isVerified ? 'Software developer is verified' : 'Community Built',
+                      title: isVerified ? l10nOf(context).safetyVerifiedTitle : l10nOf(context).safetyCommunityTitle,
                       subtitle: isVerified
-                          ? 'The software developer has verified their identity, which makes the app more likely to be safe.'
-                          : 'This app is packaged and maintained by the Flathub community.',
+                          ? l10nOf(context).safetyVerifiedDesc
+                          : l10nOf(context).safetyCommunityDesc,
                     ),
                   );
                   safetyWidgets.add(const SizedBox(height: 12));
@@ -268,25 +269,25 @@ class _RemoteAppDetailsDialogState extends State<RemoteAppDetailsDialog> {
                     _SafetyBadge(
                       icon: isFreeLicense ? Icons.code : Icons.privacy_tip,
                       iconColor: isFreeLicense ? Colors.green : Colors.orange,
-                      title: isFreeLicense ? 'Open Source' : 'Proprietary code',
+                      title: isFreeLicense ? l10nOf(context).safetyOpenSourceTitle : l10nOf(context).safetyProprietaryTitle,
                       subtitle: isFreeLicense
-                          ? 'The source code is public and can be independently audited.'
-                          : 'The source code is not public, so it cannot be independently audited and might be unsafe.',
+                          ? l10nOf(context).safetyOpenSourceDesc
+                          : l10nOf(context).safetyProprietaryDesc,
                     ),
                   );
                   safetyWidgets.add(const SizedBox(height: 12));
 
                   if (hasNetwork) {
                     safetyWidgets.add(
-                      _SafetyBadge(icon: Icons.wifi, iconColor: Colors.orange, title: 'Network access', subtitle: 'Has network access'),
+                      _SafetyBadge(icon: Icons.wifi, iconColor: Colors.orange, title: l10nOf(context).safetyNetworkTitle, subtitle: l10nOf(context).safetyNetworkDesc),
                     );
                   } else {
                     safetyWidgets.add(
                       _SafetyBadge(
                         icon: Icons.wifi_off,
                         iconColor: Colors.green,
-                        title: 'No network access',
-                        subtitle: 'This app runs entirely offline.',
+                        title: l10nOf(context).safetyNoNetworkTitle,
+                        subtitle: l10nOf(context).safetyNoNetworkDesc,
                       ),
                     );
                   }
@@ -297,8 +298,8 @@ class _RemoteAppDetailsDialogState extends State<RemoteAppDetailsDialog> {
                       _SafetyBadge(
                         icon: Icons.mic,
                         iconColor: Colors.orange,
-                        title: 'Microphone access and audio playback',
-                        subtitle: 'Can listen using microphones and play audio without asking permission',
+                        title: l10nOf(context).safetyAudioTitle,
+                        subtitle: l10nOf(context).safetyAudioDesc,
                       ),
                     );
                     safetyWidgets.add(const SizedBox(height: 12));
@@ -309,8 +310,8 @@ class _RemoteAppDetailsDialogState extends State<RemoteAppDetailsDialog> {
                       _SafetyBadge(
                         icon: Icons.camera_alt,
                         iconColor: Colors.orange,
-                        title: 'User device access',
-                        subtitle: 'Can access webcams or gaming controllers',
+                        title: l10nOf(context).safetyDevicesTitle,
+                        subtitle: l10nOf(context).safetyDevicesDesc,
                       ),
                     );
                   } else {
@@ -318,8 +319,8 @@ class _RemoteAppDetailsDialogState extends State<RemoteAppDetailsDialog> {
                       _SafetyBadge(
                         icon: Icons.videocam_off,
                         iconColor: Colors.green,
-                        title: 'No user device access',
-                        subtitle: 'The app cannot access any user devices such as webcams or gaming controllers',
+                        title: l10nOf(context).safetyNoDevicesTitle,
+                        subtitle: l10nOf(context).safetyNoDevicesDesc,
                       ),
                     );
                   }
@@ -330,8 +331,8 @@ class _RemoteAppDetailsDialogState extends State<RemoteAppDetailsDialog> {
                       _SafetyBadge(
                         icon: Icons.warning_amber,
                         iconColor: Colors.orange,
-                        title: 'Legacy Windowing (X11)',
-                        subtitle: 'This app uses a legacy windowing system which cannot isolate it from reading other active windows.',
+                        title: l10nOf(context).safetyX11Title,
+                        subtitle: l10nOf(context).safetyX11Desc,
                       ),
                     );
                     safetyWidgets.add(const SizedBox(height: 12));
@@ -340,8 +341,8 @@ class _RemoteAppDetailsDialogState extends State<RemoteAppDetailsDialog> {
                       _SafetyBadge(
                         icon: Icons.shield,
                         iconColor: Colors.green,
-                        title: 'Modern Windowing (Wayland)',
-                        subtitle: 'This app uses modern display protocols with strong visual isolation.',
+                        title: l10nOf(context).safetyWaylandTitle,
+                        subtitle: l10nOf(context).safetyWaylandDesc,
                       ),
                     );
                     safetyWidgets.add(const SizedBox(height: 12));
@@ -404,18 +405,18 @@ class _RemoteAppDetailsDialogState extends State<RemoteAppDetailsDialog> {
                 },
               ),
             ] else ...[
-              const Text('Safety details not available.', style: TextStyle(color: Colors.grey)),
+              Text(l10nOf(context).safetyUnavailable, style: const TextStyle(color: Colors.grey)),
             ],
             const SizedBox(height: 16),
-            const Text('Details', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+            Text(l10nOf(context).btnDetails, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
             const SizedBox(height: 16),
-            _DetailRow(label: 'App ID', value: widget.app.flatpakAppId),
-            if (widget.app.currentReleaseVersion != null) _DetailRow(label: 'Version', value: widget.app.currentReleaseVersion!),
+            _DetailRow(label: l10nOf(context).detailsAppId, value: widget.app.flatpakAppId),
+            if (widget.app.currentReleaseVersion != null) _DetailRow(label: l10nOf(context).detailsVersion, value: widget.app.currentReleaseVersion!),
             if (widget.app.currentReleaseDate != null)
-              _DetailRow(label: 'Released', value: widget.app.currentReleaseDate!.toIso8601String().split('T').first),
-            if (widget.app.developerName != null) _DetailRow(label: 'Developer', value: widget.app.developerName!),
-            if (widget.app.projectLicense != null) _DetailRow(label: 'License', value: widget.app.projectLicense!),
-            if (widget.app.size != null) _DetailRow(label: 'Download Size', value: widget.app.size!),
+              _DetailRow(label: l10nOf(context).detailsReleaseDate, value: widget.app.currentReleaseDate!.toIso8601String().split('T').first),
+            if (widget.app.developerName != null) _DetailRow(label: l10nOf(context).detailsDeveloper, value: widget.app.developerName!),
+            if (widget.app.projectLicense != null) _DetailRow(label: l10nOf(context).detailsLicense, value: widget.app.projectLicense!),
+            if (widget.app.size != null) _DetailRow(label: l10nOf(context).detailsDownloadSize, value: widget.app.size!),
           ],
         ),
       ),
@@ -424,7 +425,7 @@ class _RemoteAppDetailsDialogState extends State<RemoteAppDetailsDialog> {
 
   Widget _buildRemoteScreenshotsTab(BuildContext context) {
     if (widget.app.screenshots.isEmpty) {
-      return const Center(child: Text('No screenshots available.'));
+      return Center(child: Text(l10nOf(context).detailsNoScreenshots));
     }
 
     return AppScrollbar(

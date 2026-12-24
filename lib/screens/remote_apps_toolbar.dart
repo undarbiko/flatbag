@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/l10n_helper.dart';
 import '../components/app_dropdown.dart';
 import '../components/app_search_field.dart';
 import '../components/styled_surface.dart';
@@ -50,7 +51,7 @@ class RemoteAppsToolbar extends StatelessWidget {
               key: const Key('remote_toolbar_search_field'),
               controller: state.searchController,
               focusNode: state.searchFocusNode,
-              labelText: 'Search Flathub',
+              labelText: l10nOf(context).toolbarSearchFlathub,
               hintText: 'Search ${state.remoteApps.length} apps on Flathub...',
               onChanged: state.updateSearch,
               onClear: state.clearSearch,
@@ -61,7 +62,7 @@ class RemoteAppsToolbar extends StatelessWidget {
           Expanded(
             flex: 1,
             child: AppDropdown<String>(
-              labelText: 'Category',
+              labelText: l10nOf(context).toolbarCategory,
               isExpanded: true,
               fontSize: 13.0,
               maxMenuHeight: 320.0,
@@ -77,7 +78,7 @@ class RemoteAppsToolbar extends StatelessWidget {
           Expanded(
             flex: 1,
             child: AppDropdown<String>(
-              labelText: 'Sort By',
+              labelText: l10nOf(context).toolbarSortBy,
               isExpanded: true,
               fontSize: 13.0,
               maxMenuHeight: 320.0,

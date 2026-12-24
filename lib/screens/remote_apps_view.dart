@@ -6,6 +6,7 @@ import '../components/dual_scroll_grid_viewport.dart';
 import '../components/launching_item_overlay.dart';
 import '../components/scroll_to_selected_list.dart';
 import '../components/styled_surface.dart';
+import '../l10n/l10n_helper.dart';
 import '../main.dart'; // Import to access SemanticColors
 import '../models/app_color_theme.dart';
 import '../models/flatpak_remote_app.dart';
@@ -22,6 +23,7 @@ class RemoteAppsView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = l10nOf(context);
     if (state.remoteApps.isEmpty && state.isLoading) {
       return AppScrollbar(
         controller: state.scrollController,
@@ -41,7 +43,7 @@ class RemoteAppsView extends StatelessWidget {
               children: [
                 const Icon(Icons.cloud_off, size: 48, color: Colors.grey),
                 const SizedBox(height: 16),
-                const Text('Unable to load Flathub catalog', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                Text(l10n.remoteUnableToLoad, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 8),
                 Text(
                   state.remoteAppsError ?? 'Flathub could not be reached. Check your internet connection and try again.',
@@ -51,7 +53,7 @@ class RemoteAppsView extends StatelessWidget {
                 ElevatedButton.icon(
                   onPressed: () => state.retryConnection(),
                   icon: const Icon(Icons.refresh, size: 18),
-                  label: Text(state.settings.offlineMode ? 'Go Online' : 'Retry'),
+                  label: Text(state.settings.offlineMode ? l10n.btnGoOnline : l10n.btnRetry),
                 ),
               ],
             ),
@@ -99,7 +101,7 @@ class RemoteAppsView extends StatelessWidget {
         children: [
           _RemoteOfflineBanner(
             message: state.remoteAppsError!,
-            retryLabel: state.settings.offlineMode ? 'Go Online' : 'Retry',
+            retryLabel: state.settings.offlineMode ? l10n.btnGoOnline : l10n.btnRetry,
             onRetry: () => state.retryConnection(),
             onDismiss: state.dismissRemoteOfflineBanner,
           ),
@@ -146,7 +148,7 @@ class _RemoteOfflineBanner extends StatelessWidget {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              'Offline: showing cached Flathub catalog. ($message)',
+              '${l10nOf(context).offlineBannerPrefix} ($message)',
               overflow: TextOverflow.ellipsis,
               style: TextStyle(fontSize: 12, color: fgColor),
             ),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/l10n_helper.dart';
 import '../models/app_color_theme.dart';
 import '../models/app_style_theme.dart';
 import '../models/theme_surface_spec.dart';
@@ -556,15 +557,15 @@ class _StyleThemeManagerDialogState extends State<StyleThemeManagerDialog> {
                       children: [
                         const Icon(Icons.layers_outlined, size: 20),
                         const SizedBox(width: 10),
-                        const Expanded(
+                        Expanded(
                           child: Text(
-                            'Manage Interface Style Themes',
-                            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                            l10nOf(context).dialogManageStyleThemesTitle,
+                            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                           ),
                         ),
                         IconButton(
                           icon: const Icon(Icons.close, size: 20),
-                          tooltip: 'Close',
+                          tooltip: l10nOf(context).btnClose,
                           onPressed: () => Navigator.of(context).pop(),
                         ),
                       ],
@@ -833,14 +834,14 @@ class _StyleThemeManagerDialogState extends State<StyleThemeManagerDialog> {
                                 children: [
                                   ChoiceChip(
                                     key: const Key('style_manager_tab_global'),
-                                    label: const Text('Global & Frame'),
+                                    label: Text(l10nOf(context).tabGlobalFrame),
                                     selected: _editorTabIndex == 0,
                                     onSelected: (_) => setState(() => _editorTabIndex = 0),
                                     visualDensity: VisualDensity.compact,
                                   ),
                                   ChoiceChip(
                                     key: const Key('style_manager_tab_controls'),
-                                    label: const Text('Controls & Popups'),
+                                    label: Text(l10nOf(context).tabControlsPopups),
                                     selected: _editorTabIndex == 1,
                                     onSelected: (_) => setState(() => _editorTabIndex = 1),
                                     visualDensity: VisualDensity.compact,
@@ -849,8 +850,8 @@ class _StyleThemeManagerDialogState extends State<StyleThemeManagerDialog> {
                                     key: const Key('style_manager_tab_regions'),
                                     label: Text(
                                       _draft.regionStyles.isEmpty
-                                          ? 'Region Surface & Border'
-                                          : 'Region Surface & Border (${_draft.regionStyles.length})',
+                                          ? l10nOf(context).tabRegionSurface
+                                          : '${l10nOf(context).tabRegionSurface} (${_draft.regionStyles.length})',
                                     ),
                                     selected: _editorTabIndex == 2,
                                     onSelected: (_) => setState(() => _editorTabIndex = 2),
@@ -1316,19 +1317,19 @@ class _StyleThemeManagerDialogState extends State<StyleThemeManagerDialog> {
                       OutlinedButton(
                         key: const Key('style_manager_save_button'),
                         onPressed: (_isDirty || _isNewUnsaved) ? () => _saveDraft(useAfterSave: false) : null,
-                        child: const Text('Save'),
+                        child: Text(l10nOf(context).themeSave),
                       ),
                       const SizedBox(width: 8),
                     ],
                     ElevatedButton(
                       key: const Key('style_manager_use_button'),
                       onPressed: _useSelectedStyle,
-                      child: const Text('Use Style'),
+                      child: Text(l10nOf(context).themeUseStyle),
                     ),
                     const SizedBox(width: 8),
                     TextButton(
                       onPressed: () => Navigator.of(context).pop(),
-                      child: const Text('Close'),
+                      child: Text(l10nOf(context).btnClose),
                     ),
                   ],
                 ),

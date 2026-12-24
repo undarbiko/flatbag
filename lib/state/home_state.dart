@@ -273,6 +273,17 @@ class HomeState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Updates the sidebar width (or clears to `null` for auto-fit). Persists when [persist] is true.
+  void setSidebarWidth(double? width, {bool persist = true}) {
+    final normalized = width?.clamp(56.0, 280.0);
+    settings.sidebarWidth = normalized;
+    draftSettings.sidebarWidth = normalized;
+    if (persist) {
+      settings.save();
+    }
+    notifyListeners();
+  }
+
   void setStatusText(String? text) {
     statusTextOverride = text;
     notifyListeners();
@@ -484,6 +495,7 @@ class HomeState extends ChangeNotifier {
       settings.styleTheme = BuiltInStyleThemes.defaultId;
     }
     draftSettings = AppSettings.fromJson(settings.toJson());
+    AppTheme.locale.value = AppTheme.parseLocale(settings.language);
     AppTheme.seedColor.value = Color(settings.accentColor);
     AppTheme.applyThemeSelection(themeId: settings.themeMode, customThemes: customThemes);
     AppTheme.applyStyleSelection(styleId: settings.styleTheme, customStyleThemes: customStyleThemes);
@@ -655,6 +667,7 @@ class HomeState extends ChangeNotifier {
     bool? persistWindowSize,
     bool? autoCheckUpdates,
     bool? offlineMode,
+    String? language,
     bool? doubleClickMainAction,
     bool? animateScrollToSelected,
     String? defaultInstallScope,
@@ -694,6 +707,10 @@ class HomeState extends ChangeNotifier {
     if (persistWindowSize != null) draftSettings.persistWindowSize = persistWindowSize;
     if (autoCheckUpdates != null) draftSettings.autoCheckUpdates = autoCheckUpdates;
     if (offlineMode != null) draftSettings.offlineMode = offlineMode;
+    if (language != null) {
+      draftSettings.language = AppSettings.normalizeLanguage(language);
+      AppTheme.locale.value = AppTheme.parseLocale(draftSettings.language);
+    }
     if (doubleClickMainAction != null) draftSettings.doubleClickMainAction = doubleClickMainAction;
     if (animateScrollToSelected != null) draftSettings.animateScrollToSelected = animateScrollToSelected;
     if (defaultInstallScope != null) draftSettings.defaultInstallScope = defaultInstallScope;
@@ -795,6 +812,7 @@ class HomeState extends ChangeNotifier {
 
   void cancelSettings() {
     draftSettings = AppSettings.fromJson(settings.toJson());
+    AppTheme.locale.value = AppTheme.parseLocale(settings.language);
     AppTheme.seedColor.value = Color(settings.accentColor);
     AppTheme.applyThemeSelection(themeId: settings.themeMode, customThemes: customThemes);
     AppTheme.applyStyleSelection(styleId: settings.styleTheme, customStyleThemes: customStyleThemes);
@@ -810,6 +828,7 @@ class HomeState extends ChangeNotifier {
     draftSettings = AppSettings();
     draftSettings.windowWidth = currentWidth;
     draftSettings.windowHeight = currentHeight;
+    AppTheme.locale.value = AppTheme.parseLocale(draftSettings.language);
     AppTheme.seedColor.value = Color(draftSettings.accentColor);
     AppTheme.applyThemeSelection(themeId: draftSettings.themeMode, customThemes: customThemes);
     AppTheme.applyStyleSelection(styleId: draftSettings.styleTheme, customStyleThemes: customStyleThemes);

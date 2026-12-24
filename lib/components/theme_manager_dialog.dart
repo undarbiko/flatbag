@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/l10n_helper.dart';
 import '../main.dart';
 import '../models/app_color_theme.dart';
 import '../models/app_settings.dart';
@@ -679,7 +680,7 @@ class _ThemeManagerDialogState extends State<ThemeManagerDialog> {
         content: Text('Are you sure you want to permanently delete "$currentName"?'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          ElevatedButton(onPressed: () => Navigator.pop(context, true), child: const Text('Delete')),
+          ElevatedButton(onPressed: () => Navigator.pop(context, true), child: Text(l10nOf(context).btnDelete)),
         ],
       ),
     );
@@ -1048,7 +1049,7 @@ class _ThemeManagerDialogState extends State<ThemeManagerDialog> {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text('Manage Interface Color Themes', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                      Text(l10nOf(context).dialogManageColorThemesTitle, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                       IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(context)),
                     ],
                   ),
@@ -1367,7 +1368,7 @@ class _ThemeManagerDialogState extends State<ThemeManagerDialog> {
                               children: [
                                 ChoiceChip(
                                   key: const Key('theme_manager_tab_base'),
-                                  label: const Text('Base Palette & Text'),
+                                  label: Text(l10nOf(context).tabBasePalette),
                                   selected: _editorTabIndex == 0,
                                   onSelected: (_) => setState(() => _editorTabIndex = 0),
                                   visualDensity: VisualDensity.compact,
@@ -1376,8 +1377,8 @@ class _ThemeManagerDialogState extends State<ThemeManagerDialog> {
                                   key: const Key('theme_manager_tab_regions'),
                                   label: Text(
                                     displayTheme.regionOverrides.isEmpty
-                                        ? 'Region Overrides (${ThemeRegionId.values.length})'
-                                        : 'Region Overrides (${displayTheme.regionOverrides.length} custom)',
+                                        ? '${l10nOf(context).tabRegionOverrides} (${ThemeRegionId.values.length})'
+                                        : '${l10nOf(context).tabRegionOverrides} (${displayTheme.regionOverrides.length})',
                                   ),
                                   selected: _editorTabIndex == 1,
                                   onSelected: (_) => setState(() => _editorTabIndex = 1),
@@ -1475,7 +1476,7 @@ class _ThemeManagerDialogState extends State<ThemeManagerDialog> {
                           key: ThemeManagerDialog.saveThemeButtonKey,
                           onPressed: canSave ? _handleSaveEdits : null,
                           icon: const Icon(Icons.save_outlined, size: 16),
-                          label: const Text('Save'),
+                          label: Text(l10nOf(context).themeSave),
                         ),
                         const SizedBox(width: 8),
                       ],
@@ -1485,10 +1486,10 @@ class _ThemeManagerDialogState extends State<ThemeManagerDialog> {
                             ? _handleUseSelectedTheme
                             : null,
                         icon: const Icon(Icons.check, size: 16),
-                        label: Text(_hasUnsavedEdits ? 'Save & Use' : 'Use Theme'),
+                        label: Text(_hasUnsavedEdits ? l10nOf(context).themeSaveAndUse : l10nOf(context).themeUseTheme),
                       ),
                       const SizedBox(width: 8),
-                      TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close')),
+                      TextButton(onPressed: () => Navigator.pop(context), child: Text(l10nOf(context).btnClose)),
                     ],
                   ),
                 ],

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/l10n_helper.dart';
 import '../components/app_dropdown.dart';
 import '../components/app_search_field.dart';
 import '../components/styled_surface.dart';
@@ -28,8 +29,8 @@ class UpdatesToolbar extends StatelessWidget {
               key: const Key('updates_toolbar_search_field'),
               controller: state.searchController,
               focusNode: state.searchFocusNode,
-              labelText: 'Search',
-              hintText: 'Find an update...',
+              labelText: l10nOf(context).toolbarSearch,
+              hintText: l10nOf(context).toolbarFindUpdate,
               onChanged: state.updateSearch,
               onClear: state.clearSearch,
             ),
@@ -39,7 +40,7 @@ class UpdatesToolbar extends StatelessWidget {
           Expanded(
             flex: 1,
             child: AppDropdown<String>(
-              labelText: 'Category',
+              labelText: l10nOf(context).toolbarCategory,
               isExpanded: true,
               fontSize: 13.0,
               maxMenuHeight: 320.0,

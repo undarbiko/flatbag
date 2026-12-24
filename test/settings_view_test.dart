@@ -36,7 +36,7 @@ void main() {
       final intDropdowns = tester.widgetList<AppDropdown<int>>(find.byType(AppDropdown<int>)).toList();
       final doubleDropdowns = tester.widgetList<AppDropdown<double>>(find.byType(AppDropdown<double>)).toList();
 
-      expect(stringDropdowns.length + intDropdowns.length + doubleDropdowns.length, 11);
+      expect(stringDropdowns.length + intDropdowns.length + doubleDropdowns.length, 12);
       for (final dropdown in [...stringDropdowns, ...intDropdowns, ...doubleDropdowns]) {
         expect(dropdown.width, 210);
         expect(dropdown.triggerHeight, 34);

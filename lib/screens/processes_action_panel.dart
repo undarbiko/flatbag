@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../components/app_scrollbar.dart';
 import '../components/styled_surface.dart';
+import '../l10n/l10n_helper.dart';
 import '../models/app_color_theme.dart';
 import '../models/app_style_theme.dart';
 import '../models/background_task.dart';
@@ -16,6 +17,7 @@ class ProcessesActionPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = l10nOf(context);
     final selectedTaskId = state.selectedTaskId;
     BackgroundTask? selectedTask;
     if (selectedTaskId != null) {
@@ -57,7 +59,7 @@ class ProcessesActionPanel extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  hasSelection ? selectedTask.name : 'No Task Selected',
+                  hasSelection ? selectedTask.name : l10n.actionNoTaskSelected,
                   style: TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 16,
@@ -68,7 +70,7 @@ class ProcessesActionPanel extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
                 Text(
-                  hasSelection ? selectedTask.type.name.toUpperCase() : 'Select a task from the list',
+                  hasSelection ? selectedTask.type.name.toUpperCase() : l10n.actionSelectTaskPrompt,
                   style: TextStyle(fontSize: 12, color: customColors?.actionBarSubtitleText ?? theme.colorScheme.onSurfaceVariant),
                 ),
               ],
@@ -76,7 +78,7 @@ class ProcessesActionPanel extends StatelessWidget {
           ),
           CustomActionButton(
             icon: Icons.description_outlined,
-            label: 'Show Log',
+            label: l10n.processesShowLog,
             color: semanticColors.infoButton,
             onPressed: hasSelection ? () => _showLogDialog(context, selectedTask!) : null,
           ),
@@ -84,14 +86,14 @@ class ProcessesActionPanel extends StatelessWidget {
           CustomActionButton(
             key: const Key('processes_cancel_queued_button'),
             icon: Icons.cancel_outlined,
-            label: 'Cancel',
+            label: l10n.processesCancelQueued,
             color: semanticColors.warningButton,
             onPressed: isQueued ? () => state.cancelQueuedTask(selectedTask!.id) : null,
           ),
           SizedBox(width: gap),
           CustomActionButton(
             icon: Icons.delete_outline,
-            label: 'Remove Entry',
+            label: l10n.processesRemoveEntry,
             color: semanticColors.warningButton,
             onPressed: (hasSelection && !isRunning) ? () => state.deleteTask(selectedTask!.id) : null,
           ),

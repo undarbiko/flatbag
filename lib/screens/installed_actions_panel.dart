@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../components/selected_app_header_title.dart';
 import '../components/styled_surface.dart';
+import '../l10n/l10n_helper.dart';
 import '../models/app_color_theme.dart';
 import '../models/app_style_theme.dart';
 import '../models/theme_surface_spec.dart';
@@ -27,6 +28,7 @@ class ActionsPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = l10nOf(context);
     final semanticColors = Theme.of(context).extension<SemanticColors>()!;
     final customColors = Theme.of(context).extension<AppCustomThemeColors>();
     final style = AppStyleThemeData.of(context);
@@ -53,22 +55,22 @@ class ActionsPanel extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 SelectedAppHeaderTitle(
-                  title: selectedApp?.name ?? 'No App Selected',
+                  title: selectedApp?.name ?? l10n.actionNoAppSelected,
                   color: selectedApp != null ? regionColors.text : regionColors.subText,
                   onTap: selectedApp != null ? onAppNameTap : null,
                 ),
                 Text(
-                  selectedApp?.categories.join(' • ') ?? "Select an app from the list",
+                  selectedApp?.categories.join(' • ') ?? l10n.actionSelectAppPrompt,
                   style: TextStyle(fontSize: 12, color: regionColors.subText),
                 ),
               ],
             ),
           ),
-          CustomActionButton(icon: Icons.play_arrow, label: 'Execute', color: semanticColors.successButton, onPressed: onExecute),
+          CustomActionButton(icon: Icons.play_arrow, label: l10n.btnExecute, color: semanticColors.successButton, onPressed: onExecute),
           SizedBox(width: gap),
-          CustomActionButton(icon: Icons.info_outline, label: 'Details', color: semanticColors.infoButton, onPressed: onDetails),
+          CustomActionButton(icon: Icons.info_outline, label: l10n.btnDetails, color: semanticColors.infoButton, onPressed: onDetails),
           SizedBox(width: gap),
-          CustomActionButton(icon: Icons.delete_outline, label: 'Uninstall', color: semanticColors.warningButton, onPressed: onUninstall),
+          CustomActionButton(icon: Icons.delete_outline, label: l10n.btnUninstall, color: semanticColors.warningButton, onPressed: onUninstall),
         ],
       ),
     );

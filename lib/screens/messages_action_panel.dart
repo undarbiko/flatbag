@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../components/styled_surface.dart';
+import '../l10n/l10n_helper.dart';
 import '../main.dart';
 import '../models/app_color_theme.dart';
 import '../models/app_style_theme.dart';
@@ -49,7 +50,7 @@ class MessagesActionPanel extends StatelessWidget {
           ),
           CustomActionButton(
             icon: Icons.copy,
-            label: 'Copy log to clipboard',
+            label: l10nOf(context).logsCopyAll,
             color: semanticColors?.infoButton ?? const Color(0xFF86B0FF),
             onPressed: onCopy,
           ),

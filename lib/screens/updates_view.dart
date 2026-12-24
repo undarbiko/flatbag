@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../components/scroll_to_selected_list.dart';
 import '../components/styled_surface.dart';
+import '../l10n/l10n_helper.dart';
 import '../models/app_color_theme.dart';
 import '../models/theme_surface_spec.dart';
 import '../state/home_state.dart';
@@ -13,11 +14,12 @@ class UpdatesView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = l10nOf(context);
     if (state.isCheckingUpdates) {
-      return const Center(
+      return Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
-          children: [CircularProgressIndicator(), SizedBox(height: 16), Text('Checking for updates...')],
+          children: [const CircularProgressIndicator(), const SizedBox(height: 16), Text(l10n.updatesChecking)],
         ),
       );
     }
@@ -32,14 +34,14 @@ class UpdatesView extends StatelessWidget {
             children: [
               const Icon(Icons.cloud_off, size: 56, color: Colors.orange),
               const SizedBox(height: 16),
-              const Text('Unable to check for updates', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+              Text(l10n.updatesUnableToCheck, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
               const SizedBox(height: 8),
               Text(state.updatesError!, textAlign: TextAlign.center),
               const SizedBox(height: 16),
               ElevatedButton.icon(
                 onPressed: state.retryConnection,
                 icon: const Icon(Icons.refresh, size: 18),
-                label: Text(state.settings.offlineMode ? 'Go Online' : 'Try Again'),
+                label: Text(state.settings.offlineMode ? l10n.btnGoOnline : l10n.btnRetry),
               ),
             ],
           ),
@@ -54,9 +56,9 @@ class UpdatesView extends StatelessWidget {
           children: [
             const Icon(Icons.check_circle_outline, size: 64, color: Colors.green),
             const SizedBox(height: 16),
-            const Text('No updates available', style: TextStyle(fontSize: 18)),
+            Text(l10n.updatesNoneAvailable, style: const TextStyle(fontSize: 18)),
             const SizedBox(height: 16),
-            ElevatedButton(onPressed: state.fetchUpdates, child: const Text('Check Again')),
+            ElevatedButton(onPressed: state.fetchUpdates, child: Text(l10n.updatesCheckAgain)),
           ],
         ),
       );

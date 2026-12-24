@@ -8,6 +8,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import '../components/app_scrollbar.dart';
 import '../components/styled_surface.dart';
 import '../components/styled_window_title_bar.dart';
+import '../l10n/l10n_helper.dart';
 import '../models/app_color_theme.dart';
 import '../models/app_style_theme.dart';
 import '../models/flatpak_app.dart';
@@ -251,7 +252,7 @@ class _MyHomePageState extends State<MyHomePage> with WindowListener {
                     : Row(
                         children: [
                           SideNavigation(state: _state),
-                          VerticalDivider(thickness: 1, width: 1, color: Theme.of(context).dividerColor),
+                          _SidebarResizeDivider(state: _state),
                           Expanded(
                             child: Column(
                               children: [
@@ -309,7 +310,9 @@ class _MyHomePageState extends State<MyHomePage> with WindowListener {
                                 Icon(Icons.cloud_off, size: 11, color: Colors.orange.shade800),
                                 const SizedBox(width: 4),
                                 Text(
-                                  _state.settings.offlineMode ? 'Offline Mode' : 'Offline — Retry',
+                                  _state.settings.offlineMode
+                                      ? l10nOf(context).statusOfflineMode
+                                      : l10nOf(context).statusOfflineRetry,
                                   style: TextStyle(
                                     fontSize: 10.5,
                                     fontWeight: FontWeight.w600,
@@ -657,14 +660,14 @@ class _MyHomePageState extends State<MyHomePage> with WindowListener {
         context: context,
         builder: (context) => AlertDialog(
           key: const Key('offline_install_warning_dialog'),
-          title: const Text('You Appear to Be Offline'),
+          title: Text(l10nOf(context).offlineWarningTitle),
           content: Text(
             'Installing "${app.name}" requires downloading from a Flatpak remote. '
             'Proceed anyway?',
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-            ElevatedButton(onPressed: () => Navigator.pop(context, true), child: const Text('Install Anyway')),
+            TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l10nOf(context).btnCancel)),
+            ElevatedButton(onPressed: () => Navigator.pop(context, true), child: Text(l10nOf(context).offlineInstallAnyway)),
           ],
         ),
       );
@@ -837,28 +840,29 @@ class _MyHomePageState extends State<MyHomePage> with WindowListener {
       builder: (context) {
         final mutedColor = Theme.of(context).colorScheme.onSurfaceVariant;
         final arch = FlathubService.detectFlatpakArch();
+        final l10n = l10nOf(context);
         return AlertDialog(
-          title: Row(children: [SvgPicture.asset('icons/flat_bag.svg', width: 40, height: 40), const SizedBox(width: 16), const Text('About FlatBag')]),
+          title: Row(children: [SvgPicture.asset('icons/flat_bag.svg', width: 40, height: 40), const SizedBox(width: 16), Text(l10n.aboutTitle)]),
           content: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 420),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Version $_appVersion (Build $_appBuild, $arch)', style: const TextStyle(fontWeight: FontWeight.bold)),
+                Text('${l10n.detailsVersion} $_appVersion (Build $_appBuild, $arch)', style: const TextStyle(fontWeight: FontWeight.bold)),
                 const SizedBox(height: 8),
-                const Text('A graphical interface for managing Flatpak applications on Linux.'),
+                Text(l10n.aboutDescription),
                 const SizedBox(height: 16),
                 Text(
-                  'Disclaimer: The author takes no responsibility for any harm, data loss, or failures. Use at your own risk.',
+                  l10n.aboutDisclaimer,
                   style: TextStyle(fontSize: 12, color: mutedColor),
                 ),
                 const SizedBox(height: 16),
-                Text('License: MIT\nCopyright (c) 2026 Alexey Nechay', style: TextStyle(fontSize: 12, color: mutedColor)),
+                Text('${l10n.aboutLicense}\nCopyright (c) 2026 Alexey Nechay', style: TextStyle(fontSize: 12, color: mutedColor)),
               ],
             ),
           ),
-          actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close'))],
+          actions: [TextButton(onPressed: () => Navigator.pop(context), child: Text(l10n.btnClose))],
         );
       },
     );
@@ -1081,6 +1085,84 @@ class _BeosWindowResizeOverlay extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Draggable 1px divider between [SideNavigation] and the main content area.
+/// Dragging resizes the sidebar and persists on release; double-clicking resets to auto-fit.
+class _SidebarResizeDivider extends StatefulWidget {
+  final HomeState state;
+
+  const _SidebarResizeDivider({required this.state});
+
+  @override
+  State<_SidebarResizeDivider> createState() => _SidebarResizeDividerState();
+}
+
+class _SidebarResizeDividerState extends State<_SidebarResizeDivider> {
+  double? _dragWidth;
+  bool _isHovered = false;
+
+  double _currentRenderedWidth(BuildContext context) {
+    final l10n = l10nOf(context);
+    final autoWidth = SideNavigation.computeAutoWidth(context, [
+      l10n.navInstalled,
+      l10n.navRemote,
+      l10n.navUpdates,
+      l10n.navProcesses,
+      l10n.navSettings,
+      l10n.navLogs,
+    ]);
+    return widget.state.draftSettings.sidebarWidth ?? autoWidth;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final dividerColor = _isHovered || _dragWidth != null
+        ? Theme.of(context).colorScheme.primary
+        : Theme.of(context).dividerColor;
+
+    return Tooltip(
+      message: 'Drag to resize sidebar (double-click to auto-fit)',
+      waitDuration: const Duration(milliseconds: 600),
+      child: MouseRegion(
+        cursor: SystemMouseCursors.resizeColumn,
+        onEnter: (_) => setState(() => _isHovered = true),
+        onExit: (_) => setState(() => _isHovered = false),
+        child: GestureDetector(
+          key: const Key('sidebar_resize_divider'),
+          behavior: HitTestBehavior.opaque,
+          onDoubleTap: () {
+            _dragWidth = null;
+            widget.state.setSidebarWidth(null, persist: true);
+          },
+          onHorizontalDragStart: (_) {
+            _dragWidth = _currentRenderedWidth(context);
+          },
+          onHorizontalDragUpdate: (details) {
+            final next = ((_dragWidth ?? _currentRenderedWidth(context)) + details.delta.dx).clamp(56.0, 280.0);
+            _dragWidth = next;
+            widget.state.setSidebarWidth(next, persist: false);
+          },
+          onHorizontalDragEnd: (_) {
+            final finalWidth = _dragWidth;
+            _dragWidth = null;
+            if (finalWidth != null) {
+              widget.state.setSidebarWidth(finalWidth, persist: true);
+            }
+          },
+          child: SizedBox(
+            width: 5,
+            child: Center(
+              child: Container(
+                width: _isHovered || _dragWidth != null ? 2 : 1,
+                color: dividerColor,
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

@@ -4,6 +4,7 @@ import '../components/local_statistics_tab.dart';
 import '../components/permissions_editor_tab.dart';
 import '../components/research_app_button.dart';
 import '../components/styled_dialog_shell.dart';
+import '../l10n/l10n_helper.dart';
 import '../models/app_color_theme.dart';
 import '../models/app_settings.dart';
 import '../models/flatpak_app.dart';
@@ -73,7 +74,7 @@ class _InstalledAppDetailsDialogState extends State<InstalledAppDetailsDialog> {
     final permissionsStr = _permissionsSummary.map((p) => '• $p').join('\n');
 
     return StyledDialogShell(
-      title: 'Installed App Details',
+      title: l10nOf(context).dialogInstalledAppDetailsTitle,
       width: size.width * 0.8,
       height: size.height * 0.8,
       child: DefaultTabController(
@@ -107,11 +108,11 @@ class _InstalledAppDetailsDialogState extends State<InstalledAppDetailsDialog> {
                 ),
               ),
               // --- Tab Navigation ---
-              const StyledPopupTabBar(
+              StyledPopupTabBar(
                 tabs: [
-                  Tab(text: 'Details'),
-                  Tab(text: 'Permissions'),
-                  Tab(text: 'Statistics'),
+                  Tab(text: l10nOf(context).tabDetails),
+                  Tab(text: l10nOf(context).tabPermissions),
+                  Tab(text: l10nOf(context).tabStatistics),
                 ],
               ),
               // --- Tab Views ---
@@ -172,7 +173,7 @@ class _InstalledAppDetailsDialogState extends State<InstalledAppDetailsDialog> {
                           ),
                         CustomActionButton(
                           icon: Icons.exit_to_app,
-                          label: 'Close',
+                          label: l10nOf(context).btnClose,
                           color: Theme.of(context).extension<AppCustomThemeColors>()?.buttonNormal ??
                               (Theme.of(context).brightness == Brightness.dark ? Colors.grey[800]! : Colors.grey[300]!),
                           textColor: Theme.of(context).extension<AppCustomThemeColors>()?.buttonText ??
@@ -195,6 +196,7 @@ class _InstalledAppDetailsDialogState extends State<InstalledAppDetailsDialog> {
     required String dateStr,
     required String permissionsStr,
   }) {
+    final l10n = l10nOf(context);
     return AppScrollbar(
       controller: _detailsController,
       child: SingleChildScrollView(
@@ -203,37 +205,37 @@ class _InstalledAppDetailsDialogState extends State<InstalledAppDetailsDialog> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Technical Details', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+            Text(l10n.detailsTechnicalTitle, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
             const SizedBox(height: 16),
-            _DetailRow(label: 'App ID', value: app.application),
-            if (app.version.isNotEmpty) _DetailRow(label: 'Version', value: app.version),
-            if (app.branch.isNotEmpty) _DetailRow(label: 'Branch', value: app.branch),
-            if (app.arch.isNotEmpty) _DetailRow(label: 'Architecture', value: app.arch),
-            if (app.runtime.isNotEmpty) _DetailRow(label: 'Runtime', value: app.runtime),
-            if (app.origin.isNotEmpty) _DetailRow(label: 'Origin', value: app.origin),
-            if (app.installation.isNotEmpty) _DetailRow(label: 'Installation', value: app.installation),
+            _DetailRow(label: l10n.detailsAppId, value: app.application),
+            if (app.version.isNotEmpty) _DetailRow(label: l10n.detailsVersion, value: app.version),
+            if (app.branch.isNotEmpty) _DetailRow(label: l10n.detailsBranch, value: app.branch),
+            if (app.arch.isNotEmpty) _DetailRow(label: l10n.detailsArchitecture, value: app.arch),
+            if (app.runtime.isNotEmpty) _DetailRow(label: l10n.detailsRuntime, value: app.runtime),
+            if (app.origin.isNotEmpty) _DetailRow(label: l10n.detailsOrigin, value: app.origin),
+            if (app.installation.isNotEmpty) _DetailRow(label: l10n.detailsInstallation, value: app.installation),
             if (app.ref.isNotEmpty) _DetailRow(label: 'Ref', value: app.ref),
             if (app.active.isNotEmpty) _DetailRow(label: 'Commit Active', value: app.active),
             if (app.latest.isNotEmpty) _DetailRow(label: 'Commit Latest', value: app.latest),
-            if (app.size.isNotEmpty) _DetailRow(label: 'Size', value: app.size),
+            if (app.size.isNotEmpty) _DetailRow(label: l10n.detailsSize, value: app.size),
             if (app.downloadSize != null && app.downloadSize!.isNotEmpty)
-              _DetailRow(label: 'Download Size', value: app.downloadSize!),
+              _DetailRow(label: l10n.detailsDownloadSize, value: app.downloadSize!),
             if (app.releaseDate != null)
               _DetailRow(
-                label: 'Release Date',
+                label: l10n.detailsReleaseDate,
                 value:
                     '${app.releaseDate!.year}-${app.releaseDate!.month.toString().padLeft(2, '0')}-${app.releaseDate!.day.toString().padLeft(2, '0')}',
               ),
-            _DetailRow(label: 'Installed', value: dateStr),
+            _DetailRow(label: l10n.detailsInstalledDate, value: dateStr),
             const SizedBox(height: 24),
             if (app.keywords.isNotEmpty) ...[
-              const Text('Keywords', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+              Text(l10n.detailsKeywordsTitle, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
               const SizedBox(height: 8),
               SelectableText(app.keywords.join(', ')),
               const SizedBox(height: 24),
             ],
             if (_permissionsSummary.isNotEmpty) ...[
-              const Text('Sandbox Permissions', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+              Text(l10n.detailsPermissionsTitle, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
               const SizedBox(height: 8),
               SelectableText(permissionsStr),
             ],

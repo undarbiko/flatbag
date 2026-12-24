@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import '../l10n/l10n_helper.dart';
 import '../models/flatpak_permissions.dart';
 import 'app_dropdown.dart';
 import 'app_scrollbar.dart';
@@ -167,14 +168,14 @@ class _PermissionsEditorTabState extends State<PermissionsEditorTab> with Automa
               ),
             ),
             actions: [
-              TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+              TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l10nOf(context).btnCancel)),
               ElevatedButton(
                 onPressed: () => Navigator.pop(context, true),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: colorScheme.errorContainer,
                   foregroundColor: colorScheme.onErrorContainer,
                 ),
-                child: const Text('Apply Anyway'),
+                child: Text(l10nOf(context).permApplyAnyway),
               ),
             ],
           );
@@ -229,14 +230,14 @@ class _PermissionsEditorTabState extends State<PermissionsEditorTab> with Automa
     final bool? confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Reset Permissions to Defaults'),
+        title: Text(l10nOf(context).permResetTitle),
         content: Text(
           'Reset all user permission overrides for ${widget.appName}? '
           'This removes all custom overrides for this application, including any configured outside FlatBag.',
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          ElevatedButton(onPressed: () => Navigator.pop(context, true), child: const Text('Reset')),
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l10nOf(context).btnCancel)),
+          ElevatedButton(onPressed: () => Navigator.pop(context, true), child: Text(l10nOf(context).permResetConfirm)),
         ],
       ),
     );
@@ -344,14 +345,14 @@ class _PermissionsEditorTabState extends State<PermissionsEditorTab> with Automa
             children: [
               const Icon(Icons.error_outline, size: 42, color: Colors.orange),
               const SizedBox(height: 12),
-              const Text('Unable to load sandbox permissions', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+              Text(l10nOf(context).permUnableToLoad, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
               const SizedBox(height: 8),
               Text(_loadError ?? 'Unknown error', textAlign: TextAlign.center),
               const SizedBox(height: 16),
               ElevatedButton.icon(
                 onPressed: _load,
                 icon: const Icon(Icons.refresh, size: 18),
-                label: const Text('Retry'),
+                label: Text(l10nOf(context).btnRetry),
               ),
             ],
           ),
@@ -402,7 +403,7 @@ class _PermissionsEditorTabState extends State<PermissionsEditorTab> with Automa
                     key: PermissionsEditorTab.resetButtonKey,
                     onPressed: (!_isSaving && _canReset) ? _handleReset : null,
                     icon: const Icon(Icons.restart_alt, size: 16),
-                    label: const Text('Reset to Defaults'),
+                    label: Text(l10nOf(context).permResetDefaults),
                     style: OutlinedButton.styleFrom(
                       visualDensity: VisualDensity.compact,
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -413,7 +414,7 @@ class _PermissionsEditorTabState extends State<PermissionsEditorTab> with Automa
                     key: PermissionsEditorTab.discardButtonKey,
                     onPressed: (!_isSaving && _hasUnsavedChanges) ? _handleDiscard : null,
                     style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
-                    child: const Text('Discard'),
+                    child: Text(l10nOf(context).permDiscard),
                   ),
                   const SizedBox(width: 4),
                   ElevatedButton.icon(
@@ -422,7 +423,7 @@ class _PermissionsEditorTabState extends State<PermissionsEditorTab> with Automa
                     icon: _isSaving
                         ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
                         : const Icon(Icons.check, size: 16),
-                    label: const Text('Apply'),
+                    label: Text(l10nOf(context).btnApply),
                     style: ElevatedButton.styleFrom(
                       visualDensity: VisualDensity.compact,
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -451,7 +452,7 @@ class _PermissionsEditorTabState extends State<PermissionsEditorTab> with Automa
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _PermissionSection(
-                    title: 'Share',
+                    title: l10nOf(context).permSectionShare,
                     children: [
                       for (final opt in FlatpakPermissionsState.sharedOptions)
                         _PermissionToggleRow(
@@ -467,7 +468,7 @@ class _PermissionsEditorTabState extends State<PermissionsEditorTab> with Automa
                   const SizedBox(height: 20),
 
                   _PermissionSection(
-                    title: 'Sockets',
+                    title: l10nOf(context).permSectionSockets,
                     children: [
                       for (final opt in FlatpakPermissionsState.socketOptions)
                         _PermissionToggleRow(
@@ -483,7 +484,7 @@ class _PermissionsEditorTabState extends State<PermissionsEditorTab> with Automa
                   const SizedBox(height: 20),
 
                   _PermissionSection(
-                    title: 'Devices',
+                    title: l10nOf(context).permSectionDevices,
                     children: [
                       for (final opt in FlatpakPermissionsState.deviceOptions)
                         _PermissionToggleRow(
@@ -499,7 +500,7 @@ class _PermissionsEditorTabState extends State<PermissionsEditorTab> with Automa
                   const SizedBox(height: 20),
 
                   _PermissionSection(
-                    title: 'Filesystem - System & Home',
+                    title: l10nOf(context).permSectionFsSystem,
                     children: [
                       for (final opt in FlatpakPermissionsState.coreFilesystemOptions)
                         _FilesystemPresetRow(
@@ -521,7 +522,7 @@ class _PermissionsEditorTabState extends State<PermissionsEditorTab> with Automa
                   const SizedBox(height: 20),
 
                   _PermissionSection(
-                    title: 'Filesystem - User Folders (XDG)',
+                    title: l10nOf(context).permSectionFsXdg,
                     children: [
                       for (final opt in FlatpakPermissionsState.xdgFilesystemOptions)
                         _FilesystemPresetRow(
@@ -543,7 +544,7 @@ class _PermissionsEditorTabState extends State<PermissionsEditorTab> with Automa
                   const SizedBox(height: 20),
 
                   _PermissionSection(
-                    title: 'Filesystem - Custom Paths',
+                    title: l10nOf(context).permSectionFsCustom,
                     children: [
                       if (customPaths.isEmpty)
                         Padding(
@@ -617,7 +618,7 @@ class _PermissionsEditorTabState extends State<PermissionsEditorTab> with Automa
                                   key: PermissionsEditorTab.addPathButtonKey,
                                   onPressed: _isSaving ? null : _handleAddCustomPath,
                                   icon: const Icon(Icons.add, size: 16),
-                                  label: const Text('Add'),
+                                  label: Text(l10nOf(context).remoteAddButton),
                                   style: ElevatedButton.styleFrom(
                                     visualDensity: VisualDensity.compact,
                                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -637,7 +638,7 @@ class _PermissionsEditorTabState extends State<PermissionsEditorTab> with Automa
                   const SizedBox(height: 20),
 
                   _PermissionSection(
-                    title: 'Environment Variables',
+                    title: l10nOf(context).permSectionEnv,
                     children: [
                       if (envKeys.isEmpty)
                         Padding(
@@ -704,7 +705,7 @@ class _PermissionsEditorTabState extends State<PermissionsEditorTab> with Automa
                                   key: PermissionsEditorTab.addEnvButtonKey,
                                   onPressed: _isSaving ? null : _handleSetEnvVar,
                                   icon: const Icon(Icons.add, size: 16),
-                                  label: const Text('Set'),
+                                  label: Text(l10nOf(context).permSet),
                                   style: ElevatedButton.styleFrom(
                                     visualDensity: VisualDensity.compact,
                                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),

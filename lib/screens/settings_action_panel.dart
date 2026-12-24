@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../components/styled_surface.dart';
+import '../l10n/l10n_helper.dart';
 import '../main.dart';
 import '../models/app_color_theme.dart';
 import '../models/app_style_theme.dart';
@@ -26,6 +27,7 @@ class SettingsActionPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = l10nOf(context);
     final bool hasChanges = state.settingsHasChanges;
     final theme = Theme.of(context);
     final semanticColors = theme.extension<SemanticColors>();
@@ -47,7 +49,7 @@ class SettingsActionPanel extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Settings',
+                  l10n.settingsHeaderTitle,
                   style: TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 16,
@@ -55,7 +57,7 @@ class SettingsActionPanel extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  'Configure application behavior',
+                  l10n.settingsHeaderSubtitle,
                   style: TextStyle(fontSize: 12, color: customColors?.actionBarSubtitleText ?? theme.colorScheme.onSurfaceVariant),
                 ),
               ],
@@ -63,21 +65,21 @@ class SettingsActionPanel extends StatelessWidget {
           ),
           CustomActionButton(
             icon: Icons.info_outline,
-            label: 'About',
+            label: l10n.btnAbout,
             color: semanticColors?.infoButton ?? const Color(0xFF86B0FF),
             onPressed: onAbout,
           ),
           SizedBox(width: gap),
           CustomActionButton(
             icon: Icons.restore,
-            label: 'Restore Defaults',
+            label: l10n.btnRestoreDefaults,
             color: semanticColors?.warningButton ?? const Color(0xFFFF994A),
             onPressed: onRestore,
           ),
           SizedBox(width: gap),
           CustomActionButton(
             icon: Icons.cancel_outlined,
-            label: 'Cancel',
+            label: l10n.btnCancel,
             color: customColors?.buttonNormal ?? (theme.brightness == Brightness.dark ? Colors.grey[800]! : Colors.grey[300]!),
             textColor: customColors?.buttonText ?? theme.colorScheme.onSurface,
             onPressed: hasChanges ? onCancel : null,
@@ -85,7 +87,7 @@ class SettingsActionPanel extends StatelessWidget {
           SizedBox(width: gap),
           CustomActionButton(
             icon: Icons.check,
-            label: 'Apply',
+            label: l10n.btnApply,
             color: semanticColors?.successButton ?? const Color(0xFF7AE190),
             onPressed: hasChanges ? onApply : null,
           ),
