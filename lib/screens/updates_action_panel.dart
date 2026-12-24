@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../components/selected_app_header_title.dart';
 import '../components/styled_surface.dart';
+import '../l10n/l10n_helper.dart';
 import '../main.dart';
 import '../models/app_color_theme.dart';
 import '../models/app_style_theme.dart';
@@ -18,6 +19,7 @@ class UpdatesActionPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = l10nOf(context);
     FlatpakApp? selectedUpdate;
     if (state.selectedAppId != null) {
       selectedUpdate = state.flatpakUpdates.where((a) => a.uniqueId == state.selectedAppId).firstOrNull;
@@ -52,7 +54,7 @@ class UpdatesActionPanel extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 SelectedAppHeaderTitle(
-                  title: hasSelection ? selectedUpdate.name : 'No Update Selected',
+                  title: hasSelection ? selectedUpdate.name : l10n.updatesNoneSelected,
                   color: hasSelection
                       ? (customColors?.actionBarTitleText ?? theme.colorScheme.onSurface)
                       : (customColors?.actionBarSubtitleText ?? theme.colorScheme.onSurfaceVariant),
@@ -83,7 +85,7 @@ class UpdatesActionPanel extends StatelessWidget {
           ),
           CustomActionButton(
             icon: Icons.update,
-            label: 'Process Selected',
+            label: l10n.updatesProcessSelected,
             color: semanticColors?.infoButton ?? const Color(0xFF86B0FF),
             onPressed: hasSelection
                 ? () async {
@@ -107,7 +109,7 @@ class UpdatesActionPanel extends StatelessWidget {
           SizedBox(width: gap),
           CustomActionButton(
             icon: Icons.system_update_alt,
-            label: 'Process All Shown',
+            label: l10n.updatesProcessAll,
             color: semanticColors?.successButton ?? const Color(0xFF7AE190),
             onPressed: hasUpdates
                 ? () async {
@@ -129,11 +131,11 @@ class UpdatesActionPanel extends StatelessWidget {
       context: context,
       builder: (context) => AlertDialog(
         key: const Key('offline_update_warning_dialog'),
-        title: const Text('You Appear to Be Offline'),
+        title: Text(l10nOf(context).offlineWarningTitle),
         content: Text('Attempting to $actionLabel while offline may fail. Proceed anyway?'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          ElevatedButton(onPressed: () => Navigator.pop(context, true), child: const Text('Proceed Anyway')),
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l10nOf(context).btnCancel)),
+          ElevatedButton(onPressed: () => Navigator.pop(context, true), child: Text(l10nOf(context).offlineProceedAnyway)),
         ],
       ),
     );

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/l10n_helper.dart';
 import '../models/app_statistics.dart';
 import 'app_dropdown.dart';
 import 'app_scrollbar.dart';
@@ -125,7 +126,7 @@ class _LocalStatisticsTabState extends State<LocalStatisticsTab> with AutomaticK
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('FlatBag Launch History', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                      Text(l10nOf(context).statsLocalTitle, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                       const SizedBox(height: 2),
                       Text(
                         'Recorded when launching ${widget.appName} from FlatBag. Single-instance apps may report short handoff durations.',
@@ -140,7 +141,7 @@ class _LocalStatisticsTabState extends State<LocalStatisticsTab> with AutomaticK
                     key: LocalStatisticsTab.clearHistoryButtonKey,
                     onPressed: _handleClearLocalHistory,
                     icon: const Icon(Icons.delete_outline, size: 16),
-                    label: const Text('Clear History'),
+                    label: Text(l10nOf(context).statsClearHistory),
                     style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
                   ),
                 ],
@@ -164,7 +165,7 @@ class _LocalStatisticsTabState extends State<LocalStatisticsTab> with AutomaticK
                   Expanded(
                     child: _LocalMetricCard(
                       icon: Icons.schedule,
-                      label: 'Last Launched',
+                      label: l10nOf(context).statsLastLaunched,
                       value: AppStatisticsFormatter.formatDateTime(_localSummary!.lastLaunched!),
                     ),
                   ),
@@ -172,7 +173,7 @@ class _LocalStatisticsTabState extends State<LocalStatisticsTab> with AutomaticK
                   Expanded(
                     child: _LocalMetricCard(
                       icon: Icons.play_circle_outline,
-                      label: 'Launches (30 Days)',
+                      label: l10nOf(context).statsLaunches30d,
                       value: AppStatisticsFormatter.formatCount(_localSummary!.launchesLast30Days),
                       footnote: 'Total recorded: ${AppStatisticsFormatter.formatCount(_localSummary!.totalLaunches)}',
                     ),
@@ -181,7 +182,7 @@ class _LocalStatisticsTabState extends State<LocalStatisticsTab> with AutomaticK
                   Expanded(
                     child: _LocalMetricCard(
                       icon: Icons.timer_outlined,
-                      label: 'Tracked Time',
+                      label: l10nOf(context).statsTrackedTime,
                       value: _localSummary!.totalDuration.inMilliseconds > 0
                           ? AppStatisticsFormatter.formatDuration(_localSummary!.totalDuration)
                           : 'N/A',
@@ -191,7 +192,7 @@ class _LocalStatisticsTabState extends State<LocalStatisticsTab> with AutomaticK
               ),
               const SizedBox(height: 12),
               _SessionHistoryCard(
-                title: 'Recent FlatBag Launches',
+                title: l10nOf(context).statsRecentLaunches,
                 sessions: _localSummary!.sessions.take(10).toList(),
               ),
             ],
@@ -208,7 +209,7 @@ class _LocalStatisticsTabState extends State<LocalStatisticsTab> with AutomaticK
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('System Launch History (systemd journal)', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                      Text(l10nOf(context).statsSystemTitle, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                       const SizedBox(height: 2),
                       Text(
                         'Scans the host systemd user journal on demand to include launches from your Start Menu, dock, or terminal. Measures process lifetime (not active focused screen time).',
@@ -235,10 +236,10 @@ class _LocalStatisticsTabState extends State<LocalStatisticsTab> with AutomaticK
                   enabled: !_isScanningJournal,
                   triggerBackgroundColor: theme.cardColor,
                   value: _lookbackDays,
-                  items: const [
-                    AppDropdownOption(value: 7, label: 'Last 7 Days'),
-                    AppDropdownOption(value: 30, label: 'Last 30 Days'),
-                    AppDropdownOption(value: 90, label: 'Last 90 Days'),
+                  items: [
+                    AppDropdownOption(value: 7, label: l10nOf(context).statsLast7d),
+                    AppDropdownOption(value: 30, label: l10nOf(context).statsLast30d),
+                    AppDropdownOption(value: 90, label: l10nOf(context).statsLast90d),
                   ],
                   onChanged: (days) => setState(() => _lookbackDays = days),
                 ),
@@ -277,7 +278,7 @@ class _LocalStatisticsTabState extends State<LocalStatisticsTab> with AutomaticK
                   Expanded(
                     child: _LocalMetricCard(
                       icon: Icons.schedule,
-                      label: 'Last System Run',
+                      label: l10nOf(context).statsLastSystemRun,
                       value: AppStatisticsFormatter.formatDateTime(_journalResult!.summary.lastLaunched!),
                     ),
                   ),
@@ -293,7 +294,7 @@ class _LocalStatisticsTabState extends State<LocalStatisticsTab> with AutomaticK
                   Expanded(
                     child: _LocalMetricCard(
                       icon: Icons.timer_outlined,
-                      label: 'Total Wall-Clock Time',
+                      label: l10nOf(context).statsTotalWallTime,
                       value: _journalResult!.summary.totalDuration.inMilliseconds > 0
                           ? AppStatisticsFormatter.formatDuration(_journalResult!.summary.totalDuration)
                           : 'N/A',
@@ -303,7 +304,7 @@ class _LocalStatisticsTabState extends State<LocalStatisticsTab> with AutomaticK
               ),
               const SizedBox(height: 12),
               _SessionHistoryCard(
-                title: 'Recent System Journal Sessions',
+                title: l10nOf(context).statsRecentSystemSessions,
                 sessions: _journalResult!.summary.sessions.take(15).toList(),
               ),
             ],

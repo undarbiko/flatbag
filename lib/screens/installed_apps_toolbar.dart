@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/l10n_helper.dart';
 import '../components/app_dropdown.dart';
 import '../components/app_search_field.dart';
 import '../components/styled_surface.dart';
@@ -50,8 +51,8 @@ class InstalledAppsToolbar extends StatelessWidget {
               key: const Key('installed_toolbar_search_field'),
               controller: state.searchController,
               focusNode: state.searchFocusNode,
-              labelText: 'Search',
-              hintText: 'Find an app...',
+              labelText: l10nOf(context).toolbarSearch,
+              hintText: l10nOf(context).toolbarFindApp,
               onChanged: state.updateSearch,
               onClear: state.clearSearch,
             ),
@@ -61,7 +62,7 @@ class InstalledAppsToolbar extends StatelessWidget {
           Expanded(
             flex: 1,
             child: AppDropdown<String>(
-              labelText: 'Category',
+              labelText: l10nOf(context).toolbarCategory,
               isExpanded: true,
               fontSize: 13.0,
               maxMenuHeight: 320.0,
@@ -77,7 +78,7 @@ class InstalledAppsToolbar extends StatelessWidget {
           Expanded(
             flex: 1,
             child: AppDropdown<String>(
-              labelText: 'Sort By',
+              labelText: l10nOf(context).toolbarSortBy,
               isExpanded: true,
               fontSize: 13.0,
               maxMenuHeight: 320.0,

@@ -5,6 +5,7 @@ import '../components/remote_management_dialog.dart';
 import '../components/style_theme_manager_dialog.dart';
 import '../components/styled_surface.dart';
 import '../components/theme_manager_dialog.dart';
+import '../l10n/l10n_helper.dart';
 import '../models/app_color_theme.dart';
 import '../models/app_settings.dart';
 import '../models/app_style_theme.dart';
@@ -19,6 +20,7 @@ class SettingsView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = l10nOf(context);
     final style = AppStyleThemeData.of(context);
     final customColors = Theme.of(context).extension<AppCustomThemeColors>();
     final settingsColors = AppCustomThemeColors.resolveForContext(context, ThemeRegionId.settingsPage);
@@ -37,7 +39,7 @@ class SettingsView extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Application Settings',
+              l10n.settingsTitle,
               style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: settingsColors.text),
             ),
             const SizedBox(height: 24),
@@ -45,70 +47,92 @@ class SettingsView extends StatelessWidget {
             // --- General Settings ---
             _SettingsSection(
               children: [
+                _SettingsDropdownRow<String>(
+                  dropdownKey: const Key('settings_language_dropdown'),
+                  title: l10n.settingsLanguage,
+                  subtitle: l10n.settingsLanguageDesc,
+                  value: state.draftSettings.language,
+                  items: [
+                    AppDropdownOption(value: 'system', label: l10n.settingsLanguageSystem),
+                    const AppDropdownOption(value: 'en', label: 'English'),
+                    const AppDropdownOption(value: 'he', label: 'עברית (Hebrew)'),
+                    const AppDropdownOption(value: 'ar', label: 'العربية (Arabic)'),
+                    const AppDropdownOption(value: 'ru', label: 'Русский (Russian)'),
+                    const AppDropdownOption(value: 'uk', label: 'Українська (Ukrainian)'),
+                    const AppDropdownOption(value: 'it', label: 'Italiano (Italian)'),
+                    const AppDropdownOption(value: 'es', label: 'Español (Spanish)'),
+                    const AppDropdownOption(value: 'de', label: 'Deutsch (German)'),
+                    const AppDropdownOption(value: 'fr', label: 'Français (French)'),
+                    const AppDropdownOption(value: 'pt', label: 'Português (Portuguese)'),
+                    const AppDropdownOption(value: 'ja', label: '日本語 (Japanese)'),
+                    const AppDropdownOption(value: 'zh', label: '中文 (Chinese)'),
+                  ],
+                  onChanged: (value) => state.updateDraftSettings(language: value),
+                ),
                 _SettingsCheckboxRow(
-                  title: 'Persist Window Size on Exit',
-                  subtitle: 'Restore the application window to its last used size upon startup.',
+                  title: l10n.settingsPersistWindowSize,
+                  subtitle: l10n.settingsPersistWindowSizeDesc,
                   value: state.draftSettings.persistWindowSize,
                   onChanged: (value) => state.updateDraftSettings(persistWindowSize: value),
                 ),
                 _SettingsCheckboxRow(
-                  title: 'Auto-Check for Updates',
-                  subtitle: 'Fetch remote app data in the background upon startup.',
+                  title: l10n.settingsAutoCheckUpdates,
+                  subtitle: l10n.settingsAutoCheckUpdatesDesc,
                   value: state.draftSettings.autoCheckUpdates,
                   onChanged: (value) => state.updateDraftSettings(autoCheckUpdates: value),
                 ),
                 _SettingsCheckboxRow(
                   key: const Key('settings_offline_mode_toggle'),
-                  title: 'Offline Mode',
-                  subtitle: 'Skip background Flathub syncs and network metadata fetches. Installed apps remain fully manageable.',
+                  title: l10n.settingsOfflineMode,
+                  subtitle: l10n.settingsOfflineModeDesc,
                   value: state.draftSettings.offlineMode,
                   onChanged: (value) => state.updateDraftSettings(offlineMode: value),
                 ),
                 _SettingsCheckboxRow(
-                  title: 'Perform Main Action on Double-Click',
-                  subtitle: 'Run installed apps or install remote apps when double-clicking an item.',
+                  title: l10n.settingsDoubleClickAction,
+                  subtitle: l10n.settingsDoubleClickActionDesc,
                   value: state.draftSettings.doubleClickMainAction,
                   onChanged: (value) => state.updateDraftSettings(doubleClickMainAction: value),
                 ),
                 _SettingsCheckboxRow(
                   key: const Key('settings_animate_scroll_to_selected_toggle'),
-                  title: 'Animate Scroll to Selected App',
-                  subtitle: 'Smoothly animate instead of jumping immediately when clicking the selected app name in the header.',
+                  title: l10n.settingsAnimateScroll,
+                  subtitle: l10n.settingsAnimateScrollDesc,
                   value: state.draftSettings.animateScrollToSelected,
                   onChanged: (value) => state.updateDraftSettings(animateScrollToSelected: value),
                 ),
                 _SettingsDropdownRow<String>(
-                  title: 'Default Installation Scope',
-                  subtitle: 'Select the default scope when installing new applications.',
+                  title: l10n.settingsDefaultInstallScope,
+                  subtitle: l10n.settingsDefaultInstallScopeDesc,
                   value: state.draftSettings.defaultInstallScope,
-                  items: const [
-                    AppDropdownOption(value: 'ask', label: 'Ask every time'),
-                    AppDropdownOption(value: 'user', label: 'Current User'),
-                    AppDropdownOption(value: 'system', label: 'System-wide'),
+                  items: [
+                    AppDropdownOption(value: 'ask', label: l10n.settingsScopeAsk),
+                    AppDropdownOption(value: 'user', label: l10n.settingsScopeUser),
+                    AppDropdownOption(value: 'system', label: l10n.settingsScopeSystem),
                   ],
                   onChanged: (value) => state.updateDraftSettings(defaultInstallScope: value),
                 ),
                 _SettingsDropdownRow<int>(
-                  title: 'Default Installed Apps View',
-                  subtitle: 'Select how installed applications are displayed by default.',
+                  title: l10n.settingsDefaultInstalledView,
+                  subtitle: l10n.settingsDefaultInstalledViewDesc,
                   value: state.draftSettings.defaultInstalledAppsView,
-                  items: const [
-                    AppDropdownOption(value: -1, label: 'Remember Last Used'),
-                    AppDropdownOption(value: 0, label: 'List'),
-                    AppDropdownOption(value: 1, label: 'Grid Cards'),
-                    AppDropdownOption(value: 2, label: 'Icons'),
+                  items: [
+                    AppDropdownOption(value: -1, label: l10n.settingsViewRememberLast),
+                    AppDropdownOption(value: 0, label: l10n.toolbarViewList),
+                    AppDropdownOption(value: 1, label: l10n.toolbarViewGrid),
+                    AppDropdownOption(value: 2, label: l10n.toolbarViewIcons),
                   ],
                   onChanged: (value) => state.updateDraftSettings(defaultInstalledAppsView: value),
                 ),
                 _SettingsDropdownRow<int>(
-                  title: 'Default Remote Apps View',
-                  subtitle: 'Select how available remote applications are displayed by default.',
+                  title: l10n.settingsDefaultRemoteView,
+                  subtitle: l10n.settingsDefaultRemoteViewDesc,
                   value: state.draftSettings.defaultRemoteAppsView,
-                  items: const [
-                    AppDropdownOption(value: -1, label: 'Remember Last Used'),
-                    AppDropdownOption(value: 0, label: 'List'),
-                    AppDropdownOption(value: 1, label: 'Grid Cards'),
-                    AppDropdownOption(value: 2, label: 'Icons'),
+                  items: [
+                    AppDropdownOption(value: -1, label: l10n.settingsViewRememberLast),
+                    AppDropdownOption(value: 0, label: l10n.toolbarViewList),
+                    AppDropdownOption(value: 1, label: l10n.toolbarViewGrid),
+                    AppDropdownOption(value: 2, label: l10n.toolbarViewIcons),
                   ],
                   onChanged: (value) => state.updateDraftSettings(defaultRemoteAppsView: value),
                 ),
@@ -118,7 +142,7 @@ class SettingsView extends StatelessWidget {
 
             // --- AI / Web Research Settings ---
             _SettingsSection(
-              title: 'AI / Web Research',
+              title: l10n.settingsSectionAiSearch,
               children: [
                 _SettingsCheckboxRow(
                   key: const Key('settings_show_web_search_toggle'),
@@ -178,7 +202,7 @@ class SettingsView extends StatelessWidget {
 
             // --- Appearance Settings ---
             _SettingsSection(
-              title: 'Appearance',
+              title: l10n.settingsSectionAppearance,
               children: [
                 _SettingsControlRow(
                   title: 'Interface Color Theme',
@@ -342,7 +366,7 @@ class SettingsView extends StatelessWidget {
 
             // --- Scrollbar Settings ---
             _SettingsSection(
-              title: 'Scrollbar',
+              title: l10n.settingsSectionScrollbar,
               children: [
                 _SettingsCheckboxRow(
                   title: 'Show Scrollbar Arrows',
@@ -389,7 +413,7 @@ class SettingsView extends StatelessWidget {
 
             // --- Icon View Settings ---
             _SettingsSection(
-              title: 'Icon View',
+              title: l10n.settingsSectionIconView,
               children: [
                 _SettingsCheckboxRow(
                   title: 'Show Main Category',
@@ -428,7 +452,7 @@ class SettingsView extends StatelessWidget {
 
             // --- Grid View Settings ---
             _SettingsSection(
-              title: 'Grid View',
+              title: l10n.settingsSectionGridView,
               children: [
                 _SettingsCheckboxRow(
                   title: 'Show Main Category',
@@ -485,7 +509,7 @@ class SettingsView extends StatelessWidget {
 
             // --- List View Settings ---
             _SettingsSection(
-              title: 'List View',
+              title: l10n.settingsSectionListView,
               children: [
                 _SettingsCheckboxRow(
                   title: 'Show Main Category',
@@ -529,7 +553,7 @@ class SettingsView extends StatelessWidget {
 
             // --- Repositories & Backup ---
             _SettingsSection(
-              title: 'Repositories & Backup',
+              title: l10n.settingsSectionRepositories,
               children: [
                 _SettingsControlRow(
                   title: 'Flatpak Remotes',

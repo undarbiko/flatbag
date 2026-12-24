@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import '../l10n/l10n_helper.dart';
 import '../models/app_statistics.dart';
 import 'app_scrollbar.dart';
 
@@ -74,13 +75,13 @@ class _RemoteStatisticsTabState extends State<RemoteStatisticsTab> with Automati
     super.build(context);
 
     if (_isLoading) {
-      return const Center(
+      return Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            CircularProgressIndicator(),
-            SizedBox(height: 12),
-            Text('Loading Flathub statistics...'),
+            const CircularProgressIndicator(),
+            const SizedBox(height: 12),
+            Text(l10nOf(context).statsRemoteLoading),
           ],
         ),
       );
@@ -95,7 +96,7 @@ class _RemoteStatisticsTabState extends State<RemoteStatisticsTab> with Automati
             children: [
               const Icon(Icons.cloud_off, size: 42, color: Colors.orange),
               const SizedBox(height: 12),
-              const Text('Unable to load Flathub statistics', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+              Text(l10nOf(context).statsRemoteError, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
               const SizedBox(height: 8),
               Text(_error!, textAlign: TextAlign.center),
               const SizedBox(height: 16),
@@ -103,7 +104,7 @@ class _RemoteStatisticsTabState extends State<RemoteStatisticsTab> with Automati
                 key: RemoteStatisticsTab.retryButtonKey,
                 onPressed: () => _fetch(forceRefresh: true),
                 icon: const Icon(Icons.refresh, size: 18),
-                label: const Text('Retry'),
+                label: Text(l10nOf(context).btnRetry),
               ),
             ],
           ),
@@ -113,15 +114,15 @@ class _RemoteStatisticsTabState extends State<RemoteStatisticsTab> with Automati
 
     final stats = _stats;
     if (stats == null) {
-      return const Center(
+      return Center(
         child: Padding(
-          padding: EdgeInsets.all(24.0),
+          padding: const EdgeInsets.all(24.0),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.bar_chart_outlined, size: 42, color: Colors.grey),
-              SizedBox(height: 12),
-              Text('No Flathub statistics available for this application yet.', textAlign: TextAlign.center),
+              const Icon(Icons.bar_chart_outlined, size: 42, color: Colors.grey),
+              const SizedBox(height: 12),
+              Text(l10nOf(context).statsRemoteEmpty, textAlign: TextAlign.center),
             ],
           ),
         ),
@@ -147,7 +148,7 @@ class _RemoteStatisticsTabState extends State<RemoteStatisticsTab> with Automati
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Flathub Download Statistics', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                    Text(l10nOf(context).statsRemoteTitle, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                     const SizedBox(height: 2),
                     Text(
                       'Cumulative installs and updates reported by flathub.org',
@@ -171,7 +172,7 @@ class _RemoteStatisticsTabState extends State<RemoteStatisticsTab> with Automati
                 Expanded(
                   child: _StatMetricCard(
                     icon: Icons.download_outlined,
-                    label: 'Total Installs',
+                    label: l10nOf(context).statsTotalInstalls,
                     value: AppStatisticsFormatter.formatCount(stats.installsTotal),
                   ),
                 ),
@@ -179,7 +180,7 @@ class _RemoteStatisticsTabState extends State<RemoteStatisticsTab> with Automati
                 Expanded(
                   child: _StatMetricCard(
                     icon: Icons.calendar_month_outlined,
-                    label: 'Last 30 Days',
+                    label: l10nOf(context).statsLast30d,
                     value: AppStatisticsFormatter.formatCount(stats.installsLastMonth),
                   ),
                 ),
@@ -187,7 +188,7 @@ class _RemoteStatisticsTabState extends State<RemoteStatisticsTab> with Automati
                 Expanded(
                   child: _StatMetricCard(
                     icon: Icons.trending_up,
-                    label: 'Last 7 Days',
+                    label: l10nOf(context).statsLast7d,
                     value: AppStatisticsFormatter.formatCount(stats.installsLast7Days),
                   ),
                 ),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../components/styled_surface.dart';
+import '../l10n/l10n_helper.dart';
 import '../models/app_color_theme.dart';
 import '../models/app_style_theme.dart';
 import '../models/theme_surface_spec.dart';
@@ -14,55 +15,105 @@ class SideNavigation extends StatelessWidget {
 
   const SideNavigation({super.key, required this.state});
 
+  static double computeAutoWidth(BuildContext context, List<String> labels) {
+    final textScaler = MediaQuery.textScalerOf(context);
+    final textScale = textScaler.scale(1.0);
+    final fontFamily = Theme.of(context).textTheme.bodyMedium?.fontFamily;
+    double maxTextWidth = 0.0;
+    for (final label in labels) {
+      final painter = TextPainter(
+        text: TextSpan(
+          text: label,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.bold,
+            fontFamily: fontFamily,
+          ),
+        ),
+        maxLines: 1,
+        textDirection: TextDirection.ltr,
+        textScaler: textScaler,
+      )..layout();
+      if (painter.width > maxTextWidth) {
+        maxTextWidth = painter.width;
+      }
+      painter.dispose();
+    }
+    final minWidth = 72.0 * textScale;
+    final maxWidth = 168.0 * textScale;
+    return (maxTextWidth + 20.0).clamp(minWidth, maxWidth);
+  }
+
   @override
   Widget build(BuildContext context) {
     final int activeTaskCount = state.taskQueue.length + (state.currentTask != null ? 1 : 0);
     final style = AppStyleThemeData.of(context);
+    final l10n = l10nOf(context);
+    final labels = [
+      l10n.navInstalled,
+      l10n.navRemote,
+      l10n.navUpdates,
+      l10n.navProcesses,
+      l10n.navSettings,
+      l10n.navLogs,
+    ];
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+    final autoWidth = computeAutoWidth(context, labels);
+    final effectiveWidth = (state.draftSettings.sidebarWidth ?? autoWidth).clamp(56.0 * textScale, 280.0);
 
-    final navColumn = Column(
-      children: [
-        const SizedBox(height: 8),
-        _SideNavigationItem(
-          icon: Icons.apps,
-          label: 'Installed',
-          isSelected: state.currentView == AppView.installedApps,
-          onTap: () => state.setView(AppView.installedApps),
-        ),
-        _SideNavigationItem(
-          icon: Icons.public,
-          label: 'Remote',
-          isSelected: state.currentView == AppView.remoteApps,
-          onTap: () => state.setView(AppView.remoteApps),
-        ),
-        _SideNavigationItem(
-          icon: Icons.update,
-          label: 'Updates',
-          isSelected: state.currentView == AppView.updates,
-          onTap: () => state.setView(AppView.updates),
-        ),
-        _SideNavigationItem(
-          icon: Icons.sync,
-          label: 'Processes',
-          isSelected: state.currentView == AppView.processes,
-          onTap: () => state.setView(AppView.processes),
-          badgeCount: activeTaskCount,
-        ),
-        const Spacer(),
-        _SideNavigationItem(
-          icon: Icons.settings,
-          label: 'Settings',
-          isSelected: state.currentView == AppView.settings,
-          onTap: () => state.setView(AppView.settings),
-        ),
-        const SizedBox(height: 8),
-        _SideNavigationItem(
-          icon: Icons.terminal,
-          label: 'Logs',
-          isSelected: state.currentView == AppView.messages,
-          onTap: () => state.setView(AppView.messages),
-        ),
-        const SizedBox(height: 8),
-      ],
+    final navColumn = SizedBox(
+      width: effectiveWidth,
+      child: Column(
+        children: [
+          const SizedBox(height: 8),
+          _SideNavigationItem(
+            icon: Icons.apps,
+            label: l10n.navInstalled,
+            width: effectiveWidth,
+            isSelected: state.currentView == AppView.installedApps,
+            onTap: () => state.setView(AppView.installedApps),
+          ),
+          _SideNavigationItem(
+            icon: Icons.public,
+            label: l10n.navRemote,
+            width: effectiveWidth,
+            isSelected: state.currentView == AppView.remoteApps,
+            onTap: () => state.setView(AppView.remoteApps),
+          ),
+          _SideNavigationItem(
+            icon: Icons.update,
+            label: l10n.navUpdates,
+            width: effectiveWidth,
+            isSelected: state.currentView == AppView.updates,
+            onTap: () => state.setView(AppView.updates),
+          ),
+          _SideNavigationItem(
+            icon: Icons.sync,
+            label: l10n.navProcesses,
+            width: effectiveWidth,
+            isSelected: state.currentView == AppView.processes,
+            onTap: () => state.setView(AppView.processes),
+            badgeCount: activeTaskCount,
+          ),
+          const Spacer(),
+          _SideNavigationItem(
+            icon: Icons.settings,
+            label: l10n.navSettings,
+            width: effectiveWidth,
+            isSelected: state.currentView == AppView.settings,
+            onTap: () => state.setView(AppView.settings),
+          ),
+          const SizedBox(height: 8),
+          _SideNavigationItem(
+            icon: Icons.terminal,
+            label: l10n.navLogs,
+            width: effectiveWidth,
+            isSelected: state.currentView == AppView.messages,
+            onTap: () => state.setView(AppView.messages),
+          ),
+          const SizedBox(height: 8),
+        ],
+      ),
     );
 
     if (style.isDefault &&
@@ -88,6 +139,7 @@ class SideNavigation extends StatelessWidget {
 class _SideNavigationItem extends StatelessWidget {
   final IconData icon;
   final String label;
+  final double width;
   final bool isSelected;
   final VoidCallback onTap;
   final int badgeCount;
@@ -95,6 +147,7 @@ class _SideNavigationItem extends StatelessWidget {
   const _SideNavigationItem({
     required this.icon,
     required this.label,
+    required this.width,
     required this.isSelected,
     required this.onTap,
     this.badgeCount = 0,
@@ -207,30 +260,38 @@ class _SideNavigationItem extends StatelessWidget {
       }
     }
 
-    return InkWell(
-      onTap: onTap,
-      child: SizedBox(
-        width: 72 * textScale,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Badge(
-                isLabelVisible: badgeCount > 0,
-                label: Text('$badgeCount'),
-                child: buildIndicator(),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: labelColor,
-                  fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+    return Tooltip(
+      message: label,
+      waitDuration: const Duration(milliseconds: 500),
+      child: InkWell(
+        onTap: onTap,
+        child: SizedBox(
+          width: width,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Badge(
+                  isLabelVisible: badgeCount > 0,
+                  label: Text('$badgeCount'),
+                  child: buildIndicator(),
                 ),
-              ),
-            ],
+                const SizedBox(height: 4),
+                Text(
+                  label,
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: labelColor,
+                    fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

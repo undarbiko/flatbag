@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:window_manager/window_manager.dart';
 import 'package:flutter/material.dart';
+import 'l10n/generated/app_localizations.dart';
 import 'screens/home_page.dart';
 import 'models/app_color_theme.dart';
 import 'models/app_settings.dart';
@@ -23,6 +24,7 @@ void main() async {
   final List<AppStyleTheme> customStyleThemes = results[2] as List<AppStyleTheme>;
 
   AppTheme.seedColor.value = Color(settings.accentColor);
+  AppTheme.locale.value = AppTheme.parseLocale(settings.language);
   AppTheme.applyThemeSelection(themeId: settings.themeMode, customThemes: customThemes);
   AppTheme.applyStyleSelection(styleId: settings.styleTheme, customStyleThemes: customStyleThemes);
   AppTheme.textScale.value = settings.textScale;
@@ -60,41 +62,52 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<Color>(
-      valueListenable: AppTheme.seedColor,
-      builder: (context, seedColor, _) {
-        return ValueListenableBuilder<ThemeMode>(
-          valueListenable: AppTheme.themeMode,
-          builder: (context, themeMode, _) {
-            return ValueListenableBuilder<AppColorTheme?>(
-              valueListenable: AppTheme.customTheme,
-              builder: (context, customTheme, _) {
-                return ValueListenableBuilder<AppStyleTheme>(
-                  valueListenable: AppTheme.styleTheme,
-                  builder: (context, styleTheme, _) {
-                    return ValueListenableBuilder<double>(
-                      valueListenable: AppTheme.textScale,
-                      builder: (context, textScale, _) {
-                        final (:light, :dark) = buildAppThemes(
-                          seedColor: seedColor,
-                          themeMode: themeMode,
-                          customTheme: customTheme,
-                          styleTheme: styleTheme,
-                        );
+    return ValueListenableBuilder<Locale?>(
+      valueListenable: AppTheme.locale,
+      builder: (context, locale, _) {
+        return ValueListenableBuilder<Color>(
+          valueListenable: AppTheme.seedColor,
+          builder: (context, seedColor, _) {
+            return ValueListenableBuilder<ThemeMode>(
+              valueListenable: AppTheme.themeMode,
+              builder: (context, themeMode, _) {
+                return ValueListenableBuilder<AppColorTheme?>(
+                  valueListenable: AppTheme.customTheme,
+                  builder: (context, customTheme, _) {
+                    return ValueListenableBuilder<AppStyleTheme>(
+                      valueListenable: AppTheme.styleTheme,
+                      builder: (context, styleTheme, _) {
+                        return ValueListenableBuilder<double>(
+                          valueListenable: AppTheme.textScale,
+                          builder: (context, textScale, _) {
+                            final (:light, :dark) = buildAppThemes(
+                              seedColor: seedColor,
+                              themeMode: themeMode,
+                              customTheme: customTheme,
+                              styleTheme: styleTheme,
+                            );
 
-                        return MaterialApp(
-                          title: 'FlatBag',
-                          debugShowCheckedModeBanner: false,
-                          themeMode: themeMode,
-                          theme: light,
-                          darkTheme: dark,
-                          builder: (context, child) {
-                            return MediaQuery(
-                              data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)),
-                              child: child!,
+                            return MaterialApp(
+                              title: 'FlatBag',
+                              debugShowCheckedModeBanner: false,
+                              locale: locale,
+                              localizationsDelegates: AppLocalizations.localizationsDelegates,
+                              supportedLocales: AppLocalizations.supportedLocales,
+                              themeMode: themeMode,
+                              theme: light,
+                              darkTheme: dark,
+                              builder: (context, child) {
+                                return Directionality(
+                                  textDirection: TextDirection.ltr,
+                                  child: MediaQuery(
+                                    data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)),
+                                    child: child!,
+                                  ),
+                                );
+                              },
+                              home: const MyHomePage(title: 'FlatBag'),
                             );
                           },
-                          home: const MyHomePage(title: 'FlatBag'),
                         );
                       },
                     );

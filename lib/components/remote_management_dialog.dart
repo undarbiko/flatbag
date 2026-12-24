@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/l10n_helper.dart';
 import '../services/flatpak_service.dart';
 import 'app_dropdown.dart';
 import 'app_scrollbar.dart';
@@ -122,14 +123,14 @@ class _RemoteManagementDialogState extends State<RemoteManagementDialog> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Remove Remote'),
+        title: Text(l10nOf(context).remoteRemoveTitle),
         content: Text('Remove "${remote.name}" (${remote.scopeLabel})?'),
         actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text(l10nOf(context).btnCancel)),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
             style: TextButton.styleFrom(foregroundColor: Colors.red),
-            child: const Text('Remove'),
+            child: Text(l10nOf(context).remoteRemoveButton),
           ),
         ],
       ),
@@ -163,7 +164,7 @@ class _RemoteManagementDialogState extends State<RemoteManagementDialog> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return StyledDialogShell(
-      title: 'Manage Flatpak Remotes',
+      title: l10nOf(context).remoteManageTitle,
       leadingIcon: Icons.dns_outlined,
       width: 680,
       height: 520,
@@ -185,10 +186,10 @@ class _RemoteManagementDialogState extends State<RemoteManagementDialog> {
                 children: [
                   Row(
                     children: [
-                      const Text('Add Remote', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold)),
+                      Text(l10nOf(context).remoteAddTitle, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold)),
                       const Spacer(),
                       ActionChip(
-                        label: const Text('Prefill Flathub Beta', style: TextStyle(fontSize: 11)),
+                        label: Text(l10nOf(context).remotePrefillBeta, style: const TextStyle(fontSize: 11)),
                         visualDensity: VisualDensity.compact,
                         onPressed: _busy
                             ? null
@@ -240,9 +241,9 @@ class _RemoteManagementDialogState extends State<RemoteManagementDialog> {
                         triggerHeight: 34,
                         fontSize: 12.5,
                         value: _isSystem,
-                        items: const [
-                          AppDropdownOption(value: false, label: 'User'),
-                          AppDropdownOption(value: true, label: 'System'),
+                        items: [
+                          AppDropdownOption(value: false, label: l10nOf(context).remoteScopeUser),
+                          AppDropdownOption(value: true, label: l10nOf(context).remoteScopeSystem),
                         ],
                         onChanged: (v) => setState(() => _isSystem = v),
                       ),
@@ -253,7 +254,7 @@ class _RemoteManagementDialogState extends State<RemoteManagementDialog> {
                           key: const Key('remote_manager_add_button'),
                           onPressed: _busy ? null : _handleAdd,
                           icon: const Icon(Icons.add, size: 16),
-                          label: const Text('Add'),
+                          label: Text(l10nOf(context).remoteAddButton),
                         ),
                       ),
                     ],
@@ -393,7 +394,7 @@ class _RemoteManagementDialogState extends State<RemoteManagementDialog> {
               alignment: Alignment.centerRight,
               child: TextButton(
                 onPressed: () => Navigator.of(context).pop(),
-                child: const Text('Close'),
+                child: Text(l10nOf(context).btnClose),
               ),
             ),
           ],

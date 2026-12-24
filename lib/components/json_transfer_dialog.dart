@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../l10n/l10n_helper.dart';
 import 'styled_dialog_shell.dart';
 
 /// Displays pretty-printed JSON for exporting a theme or style with clipboard
@@ -132,7 +133,7 @@ class _JsonExportDialogState extends State<JsonExportDialog> {
                   key: const Key('json_export_save_file_button'),
                   onPressed: _saveToFile,
                   icon: const Icon(Icons.save_outlined, size: 16),
-                  label: const Text('Save File'),
+                  label: Text(l10nOf(context).jsonSaveFile),
                 ),
               ],
             ),
@@ -154,12 +155,12 @@ class _JsonExportDialogState extends State<JsonExportDialog> {
                   key: const Key('json_export_copy_button'),
                   onPressed: _copyToClipboard,
                   icon: const Icon(Icons.copy, size: 16),
-                  label: const Text('Copy JSON'),
+                  label: Text(l10nOf(context).jsonCopyJson),
                 ),
                 const SizedBox(width: 8),
                 TextButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  child: const Text('Close'),
+                  child: Text(l10nOf(context).btnClose),
                 ),
               ],
             ),
@@ -268,7 +269,7 @@ class _JsonImportDialogState extends State<JsonImportDialog> {
                   key: const Key('json_import_load_file_button'),
                   onPressed: _loadFromFile,
                   icon: const Icon(Icons.folder_open_outlined, size: 16),
-                  label: const Text('Load File'),
+                  label: Text(l10nOf(context).jsonLoadFile),
                 ),
               ],
             ),
@@ -304,12 +305,12 @@ class _JsonImportDialogState extends State<JsonImportDialog> {
                   key: const Key('json_import_submit_button'),
                   onPressed: _handleImport,
                   icon: const Icon(Icons.check, size: 16),
-                  label: const Text('Import'),
+                  label: Text(l10nOf(context).jsonImport),
                 ),
                 const SizedBox(width: 8),
                 TextButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  child: const Text('Cancel'),
+                  child: Text(l10nOf(context).btnCancel),
                 ),
               ],
             ),

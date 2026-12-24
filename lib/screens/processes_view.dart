@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../components/app_scrollbar.dart';
 import '../components/styled_surface.dart';
+import '../l10n/l10n_helper.dart';
 import '../models/background_task.dart';
 import '../models/theme_surface_spec.dart';
 import '../state/home_state.dart';
@@ -26,6 +27,7 @@ class ProcessesView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = l10nOf(context);
     final runningTask = state.currentTask;
     final queuedTasks = state.taskQueue;
     final completedTasks = state.completedTasks;
@@ -36,16 +38,16 @@ class ProcessesView extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       children: [
         if (runningTask == null && queuedTasks.isEmpty && completedTasks.isEmpty)
-          const Center(
+          Center(
             child: Padding(
-              padding: EdgeInsets.all(32.0),
-              child: Text('No background tasks have run in this session.', style: TextStyle(color: Colors.grey)),
+              padding: const EdgeInsets.all(32.0),
+              child: Text(l10n.processesEmptySession, style: const TextStyle(color: Colors.grey)),
             ),
           ),
 
         // --- Completed Tasks ---
         if (completedTasks.isNotEmpty) ...[
-          Text('Completed', style: Theme.of(context).textTheme.headlineSmall),
+          Text(l10n.processesCompleted, style: Theme.of(context).textTheme.headlineSmall),
           const SizedBox(height: 8),
           ...completedTasks.map((task) => _TaskCard(task: task, isSelected: state.selectedTaskId == task.id, onTap: () => state.selectTask(task.id))),
           const Divider(height: 32),
@@ -53,7 +55,7 @@ class ProcessesView extends StatelessWidget {
 
         // --- Running Task ---
         if (runningTask != null) ...[
-          Text('Running', style: Theme.of(context).textTheme.headlineSmall),
+          Text(l10n.processesRunning, style: Theme.of(context).textTheme.headlineSmall),
           const SizedBox(height: 8),
           _TaskCard(
             task: runningTask,
@@ -66,7 +68,7 @@ class ProcessesView extends StatelessWidget {
 
         // --- Queued Tasks ---
         if (queuedTasks.isNotEmpty) ...[
-          Text('Queued (${queuedTasks.length})', style: Theme.of(context).textTheme.headlineSmall),
+          Text('${l10n.processesQueued} (${queuedTasks.length})', style: Theme.of(context).textTheme.headlineSmall),
           const SizedBox(height: 8),
           ...queuedTasks.map((task) => _TaskCard(task: task, isSelected: state.selectedTaskId == task.id, onTap: () => state.selectTask(task.id))),
         ],

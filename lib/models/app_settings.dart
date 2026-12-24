@@ -94,7 +94,14 @@ class AppScrollbarConfig {
 /// Defines global theme state variables and utility methods.
 class AppTheme {
   static final ValueNotifier<ThemeMode> themeMode = ValueNotifier(ThemeMode.system);
+  static final ValueNotifier<Locale?> locale = ValueNotifier(null);
   static final ValueNotifier<Color> seedColor = ValueNotifier(const Color(0xFF9BA2FF));
+
+  static Locale? parseLocale(String code) {
+    final normalized = AppSettings.normalizeLanguage(code);
+    if (normalized == 'system') return null;
+    return Locale(normalized);
+  }
   static final ValueNotifier<AppColorTheme?> customTheme = ValueNotifier(null);
   static final ValueNotifier<AppStyleTheme> styleTheme = ValueNotifier(BuiltInStyleThemes.defaultStyle);
   static final ValueNotifier<double> textScale = ValueNotifier(1.0);
@@ -189,9 +196,33 @@ class AppSettings {
     return defaultAiSearchProvider;
   }
 
+  static const Set<String> validLanguages = {
+    'system',
+    'en',
+    'he',
+    'ar',
+    'ru',
+    'uk',
+    'it',
+    'es',
+    'de',
+    'fr',
+    'pt',
+    'ja',
+    'zh',
+  };
+
+  static String normalizeLanguage(String? value) {
+    if (value != null && validLanguages.contains(value)) {
+      return value;
+    }
+    return 'system';
+  }
+
   bool persistWindowSize;
   bool autoCheckUpdates;
   bool offlineMode;
+  String language;
   bool doubleClickMainAction;
   bool animateScrollToSelected;
   String defaultInstallScope;
@@ -244,11 +275,13 @@ class AppSettings {
   String aiSearchPromptTemplate;
   double? windowWidth;
   double? windowHeight;
+  double? sidebarWidth;
 
   AppSettings({
     this.persistWindowSize = true,
     this.autoCheckUpdates = true,
     this.offlineMode = false,
+    this.language = 'system',
     this.doubleClickMainAction = true,
     this.animateScrollToSelected = false,
     this.defaultInstallScope = 'ask',
@@ -292,12 +325,14 @@ class AppSettings {
     this.aiSearchPromptTemplate = defaultAiSearchPromptTemplate,
     this.windowWidth,
     this.windowHeight,
+    this.sidebarWidth,
   });
 
   Map<String, dynamic> toJson() => {
     'persistWindowSize': persistWindowSize,
     'autoCheckUpdates': autoCheckUpdates,
     'offlineMode': offlineMode,
+    'language': language,
     'doubleClickMainAction': doubleClickMainAction,
     'animateScrollToSelected': animateScrollToSelected,
     'defaultInstallScope': defaultInstallScope,
@@ -341,6 +376,7 @@ class AppSettings {
     'aiSearchPromptTemplate': aiSearchPromptTemplate,
     'windowWidth': windowWidth,
     'windowHeight': windowHeight,
+    'sidebarWidth': sidebarWidth,
   };
 
   factory AppSettings.fromJson(Map<String, dynamic> json) {
@@ -348,6 +384,7 @@ class AppSettings {
       persistWindowSize: json['persistWindowSize'] ?? true,
       autoCheckUpdates: json['autoCheckUpdates'] ?? true,
       offlineMode: json['offlineMode'] ?? false,
+      language: normalizeLanguage(json['language']?.toString()),
       doubleClickMainAction: json['doubleClickMainAction'] ?? true,
       animateScrollToSelected: json['animateScrollToSelected'] ?? false,
       defaultInstallScope: json['defaultInstallScope'] ?? 'ask',
@@ -400,6 +437,7 @@ class AppSettings {
       aiSearchPromptTemplate: json['aiSearchPromptTemplate']?.toString() ?? defaultAiSearchPromptTemplate,
       windowWidth: json['windowWidth']?.toDouble(),
       windowHeight: json['windowHeight']?.toDouble(),
+      sidebarWidth: json['sidebarWidth']?.toDouble(),
     );
   }
 
