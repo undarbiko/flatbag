@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import '../components/app_dropdown.dart';
+import '../components/json_transfer_dialog.dart';
+import '../components/remote_management_dialog.dart';
 import '../components/style_theme_manager_dialog.dart';
 import '../components/styled_surface.dart';
 import '../components/theme_manager_dialog.dart';
@@ -54,6 +56,13 @@ class SettingsView extends StatelessWidget {
                   subtitle: 'Fetch remote app data in the background upon startup.',
                   value: state.draftSettings.autoCheckUpdates,
                   onChanged: (value) => state.updateDraftSettings(autoCheckUpdates: value),
+                ),
+                _SettingsCheckboxRow(
+                  key: const Key('settings_offline_mode_toggle'),
+                  title: 'Offline Mode',
+                  subtitle: 'Skip background Flathub syncs and network metadata fetches. Installed apps remain fully manageable.',
+                  value: state.draftSettings.offlineMode,
+                  onChanged: (value) => state.updateDraftSettings(offlineMode: value),
                 ),
                 _SettingsCheckboxRow(
                   title: 'Perform Main Action on Double-Click',
@@ -513,6 +522,99 @@ class SettingsView extends StatelessWidget {
                   subtitle: 'Display the application description in the list view.',
                   value: state.draftSettings.listViewShowDescription,
                   onChanged: (value) => state.updateDraftSettings(listViewShowDescription: value),
+                ),
+              ],
+            ),
+            sectionDivider,
+
+            // --- Repositories & Backup ---
+            _SettingsSection(
+              title: 'Repositories & Backup',
+              children: [
+                _SettingsControlRow(
+                  title: 'Flatpak Remotes',
+                  subtitle: 'View, add, enable, disable, or remove configured Flatpak remotes (e.g. flathub-beta).',
+                  control: SizedBox(
+                    width: 156,
+                    height: 34,
+                    child: OutlinedButton.icon(
+                      key: const Key('settings_manage_remotes_button'),
+                      onPressed: () {
+                        showDialog<void>(
+                          context: context,
+                          builder: (_) => RemoteManagementDialog(
+                            loadRemotes: state.listRemotes,
+                            addRemote: state.addRemote,
+                            setEnabled: state.setRemoteEnabled,
+                            removeRemote: state.removeRemote,
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.dns_outlined, size: 16),
+                      label: const Text('Manage Remotes', style: TextStyle(fontSize: 12.5)),
+                      style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 10)),
+                    ),
+                  ),
+                ),
+                _SettingsControlRow(
+                  title: 'Export Installed App List',
+                  subtitle: 'Save installed Flatpak IDs and scopes (user/system) as JSON to migrate to another machine.',
+                  control: SizedBox(
+                    width: 156,
+                    height: 34,
+                    child: OutlinedButton.icon(
+                      key: const Key('settings_export_apps_button'),
+                      onPressed: () {
+                        showDialog<void>(
+                          context: context,
+                          builder: (_) => JsonExportDialog(
+                            title: 'Export Installed App List',
+                            jsonData: state.exportInstalledAppsBackup(),
+                            defaultFileName: 'flatbag-installed-apps.json',
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.upload_outlined, size: 16),
+                      label: const Text('Export List', style: TextStyle(fontSize: 12.5)),
+                      style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 10)),
+                    ),
+                  ),
+                ),
+                _SettingsControlRow(
+                  title: 'Restore Installed App List',
+                  subtitle: 'Import a previously exported JSON app list and queue any missing apps for installation.',
+                  control: SizedBox(
+                    width: 156,
+                    height: 34,
+                    child: OutlinedButton.icon(
+                      key: const Key('settings_import_apps_button'),
+                      onPressed: () async {
+                        final data = await showDialog<Map<String, dynamic>>(
+                          context: context,
+                          builder: (_) => const JsonImportDialog(title: 'Restore Installed App List'),
+                        );
+                        if (data == null || !context.mounted) return;
+                        try {
+                          final summary = state.restoreInstalledAppsFromBackup(data);
+                          final parts = <String>[
+                            'Queued ${summary.queued}',
+                            'skipped ${summary.skipped} already installed',
+                            if (summary.invalid > 0) '${summary.invalid} invalid',
+                          ];
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('Restore backup: ${parts.join(', ')}.')),
+                          );
+                        } on FormatException catch (e) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('Invalid backup file: ${e.message}')),
+                          );
+                        }
+                      },
+                      icon: const Icon(Icons.download_outlined, size: 16),
+                      label: const Text('Restore List', style: TextStyle(fontSize: 12.5)),
+                      style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 10)),
+                    ),
+                  ),
                 ),
               ],
             ),

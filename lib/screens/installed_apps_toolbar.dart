@@ -49,6 +49,7 @@ class InstalledAppsToolbar extends StatelessWidget {
             child: AppSearchField(
               key: const Key('installed_toolbar_search_field'),
               controller: state.searchController,
+              focusNode: state.searchFocusNode,
               labelText: 'Search',
               hintText: 'Find an app...',
               onChanged: state.updateSearch,

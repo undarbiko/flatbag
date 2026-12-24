@@ -55,11 +55,73 @@ class HomeState extends ChangeNotifier {
   String? remoteAppsError;
   bool remoteOfflineBannerDismissed = false;
   String? updatesError;
+  bool isOffline = false;
+  String? offlineReason;
   FlathubRemoteAvailability? flathubRemoteAvailability;
+
+  /// True when the user manually enabled Offline Mode or a recent network operation failed.
+  bool get isEffectivelyOffline => settings.offlineMode || isOffline;
+
+  /// Marks the current session offline without changing the persisted manual setting.
+  void markOffline(String reason) {
+    final changed = !isOffline || offlineReason != reason;
+    isOffline = true;
+    offlineReason = reason;
+    if (changed) notifyListeners();
+  }
+
+  /// Clears the session-level offline flag after a successful network operation or retry.
+  void markOnline() {
+    if (!isOffline && offlineReason == null) return;
+    isOffline = false;
+    offlineReason = null;
+    notifyListeners();
+  }
+
+  /// Persists manual Offline Mode immediately (e.g. from the status bar or dialog action).
+  Future<void> setOfflineMode(bool enabled) async {
+    settings.offlineMode = enabled;
+    draftSettings.offlineMode = enabled;
+    if (enabled) {
+      offlineReason = 'Offline Mode is enabled in Settings.';
+      remoteAppsError = offlineReason;
+      remoteOfflineBannerDismissed = false;
+    } else {
+      isOffline = false;
+      offlineReason = null;
+      remoteAppsError = null;
+      updatesError = null;
+    }
+    await settings.save();
+    notifyListeners();
+  }
+
+  /// Clears any session-level offline flag and retries the active view's network fetch.
+  Future<void> retryConnection() async {
+    if (settings.offlineMode) {
+      await setOfflineMode(false);
+    } else {
+      isOffline = false;
+      offlineReason = null;
+      remoteAppsError = null;
+      remoteOfflineBannerDismissed = false;
+      updatesError = null;
+      notifyListeners();
+    }
+
+    if (currentView == AppView.updates) {
+      await fetchUpdates();
+    } else if (currentView == AppView.remoteApps) {
+      await runBackgroundUpdate(force: true);
+    } else {
+      await runBackgroundUpdate(force: true);
+    }
+  }
 
   // --- Controllers ---
   final ScrollController scrollController = ScrollController();
   final TextEditingController searchController = TextEditingController();
+  final FocusNode searchFocusNode = FocusNode();
   final ValueNotifier<int> scrollToSelectedRequest = ValueNotifier<int>(0);
 
   String? selectedAppId;
@@ -146,8 +208,39 @@ class HomeState extends ChangeNotifier {
     _launchingAppTimers.clear();
     scrollController.dispose();
     searchController.dispose();
+    searchFocusNode.dispose();
     scrollToSelectedRequest.dispose();
     super.dispose();
+  }
+
+  /// Requests keyboard focus on the active toolbar search field.
+  void focusSearch() {
+    if (currentView == AppView.installedApps ||
+        currentView == AppView.remoteApps ||
+        currentView == AppView.updates) {
+      searchFocusNode.requestFocus();
+      searchController.selection = TextSelection(
+        baseOffset: 0,
+        extentOffset: searchController.text.length,
+      );
+    }
+  }
+
+  /// Moves selection in the active list/grid/icon view by [delta] items (e.g. -1 or +1).
+  void moveSelectionBy(int delta) {
+    final apps = filteredApps;
+    if (apps.isEmpty) return;
+    final currentIndex = selectedAppId == null ? -1 : apps.indexWhere((a) => a.uniqueId == selectedAppId);
+    final int nextIndex;
+    if (currentIndex == -1) {
+      nextIndex = delta >= 0 ? 0 : apps.length - 1;
+    } else {
+      nextIndex = (currentIndex + delta).clamp(0, apps.length - 1);
+    }
+    if (nextIndex != currentIndex) {
+      selectApp(apps[nextIndex].uniqueId);
+      requestScrollToSelected();
+    }
   }
 
   /// Signals the active list/grid view to scroll to the currently selected application.
@@ -361,6 +454,21 @@ class HomeState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Cancels a task that is still waiting in [taskQueue] and moves it to [completedTasks].
+  /// Returns `true` if the task was found and canceled.
+  bool cancelQueuedTask(String taskId) {
+    final index = taskQueue.indexWhere((t) => t.id == taskId);
+    if (index == -1) return false;
+    final task = taskQueue.removeAt(index);
+    task.status = TaskStatus.canceled;
+    task.endTime = DateTime.now();
+    task.log.add('Canceled by user while queued.');
+    completedTasks.add(task);
+    log('Canceled queued task: ${task.type.name} for ${task.name}');
+    notifyListeners();
+    return true;
+  }
+
   bool get settingsHasChanges {
     return jsonEncode(settings.toJson()) != jsonEncode(draftSettings.toJson());
   }
@@ -546,6 +654,7 @@ class HomeState extends ChangeNotifier {
   void updateDraftSettings({
     bool? persistWindowSize,
     bool? autoCheckUpdates,
+    bool? offlineMode,
     bool? doubleClickMainAction,
     bool? animateScrollToSelected,
     String? defaultInstallScope,
@@ -584,6 +693,7 @@ class HomeState extends ChangeNotifier {
   }) {
     if (persistWindowSize != null) draftSettings.persistWindowSize = persistWindowSize;
     if (autoCheckUpdates != null) draftSettings.autoCheckUpdates = autoCheckUpdates;
+    if (offlineMode != null) draftSettings.offlineMode = offlineMode;
     if (doubleClickMainAction != null) draftSettings.doubleClickMainAction = doubleClickMainAction;
     if (animateScrollToSelected != null) draftSettings.animateScrollToSelected = animateScrollToSelected;
     if (defaultInstallScope != null) draftSettings.defaultInstallScope = defaultInstallScope;
@@ -870,6 +980,13 @@ class HomeState extends ChangeNotifier {
   Future<void> fetchUpdates() async {
     if (isCheckingUpdates) return;
 
+    if (settings.offlineMode) {
+      updatesError = 'Offline Mode is enabled. Disable Offline Mode to check for updates.';
+      offlineReason = updatesError;
+      notifyListeners();
+      return;
+    }
+
     isCheckingUpdates = true;
     updatesError = null;
     notifyListeners();
@@ -878,10 +995,11 @@ class HomeState extends ChangeNotifier {
     try {
       final updates = await _flatpakService.getUpdates();
       flatpakUpdates = updates;
+      markOnline();
       log('Found ${updates.length} available updates.');
 
       log('Checking installed apps against EOL data...');
-      final eolData = await _flathubService.getEolData();
+      final eolData = isEffectivelyOffline ? const <String, String>{} : await _flathubService.getEolData();
 
       if (eolData.isNotEmpty) {
         for (var app in flatpakInstalledApps) {
@@ -909,6 +1027,7 @@ class HomeState extends ChangeNotifier {
     } catch (e) {
       log('Error checking updates: $e');
       updatesError = 'Unable to check for updates. Check your internet connection and configured Flatpak remotes.';
+      markOffline(updatesError!);
     }
 
     isCheckingUpdates = false;
@@ -918,32 +1037,64 @@ class HomeState extends ChangeNotifier {
   Future<void> fetchRemoteApps({bool force = false, bool forceSizes = false}) async {
     if (remoteApps.isNotEmpty && !force) return; // Don't refetch if we already have them
 
+    final allowNetwork = !settings.offlineMode && (!isOffline || force);
     remoteAppsError = null;
-    remoteOfflineBannerDismissed = false;
+    if (allowNetwork) {
+      remoteOfflineBannerDismissed = false;
+    }
     log('Fetching remote apps from Flathub...');
     try {
-      final apps = await _flathubService.getRemoteApps(forceRefresh: force);
+      final apps = await _flathubService.getRemoteApps(
+        forceRefresh: force && allowNetwork,
+        allowNetwork: allowNetwork,
+      );
       if (apps.isNotEmpty) {
         remoteApps = apps;
         log('Successfully loaded ${apps.length} remote applications.');
         _updateRemoteAppsInstalledStatus();
-        fetchRemoteSizes(force: force || forceSizes);
+        fetchRemoteSizes(force: (force || forceSizes) && allowNetwork);
       }
       if (_flathubService.lastRemoteError != null) {
-        remoteAppsError = 'Unable to reach Flathub. Check your internet connection and try again.';
+        remoteAppsError = settings.offlineMode
+            ? 'Offline Mode is enabled.'
+            : 'Unable to reach Flathub. Check your internet connection and try again.';
+        if (!settings.offlineMode) {
+          markOffline(remoteAppsError!);
+        }
         log(_flathubService.lastRemoteError!);
       } else if (apps.isEmpty && remoteApps.isEmpty) {
-        remoteAppsError = 'Unable to reach Flathub. Check your internet connection and try again.';
+        remoteAppsError = settings.offlineMode
+            ? 'Offline Mode is enabled.'
+            : 'Unable to reach Flathub. Check your internet connection and try again.';
+        if (!settings.offlineMode) {
+          markOffline(remoteAppsError!);
+        }
+      } else if (allowNetwork) {
+        markOnline();
       }
     } catch (e) {
       log('Failed to fetch remote apps: $e');
       remoteAppsError = 'Unable to reach Flathub. Check your internet connection and try again.';
+      markOffline(remoteAppsError!);
     }
     isLoading = false;
     notifyListeners();
   }
 
   Future<void> runBackgroundUpdate({bool force = false}) async {
+    if (settings.offlineMode) {
+      offlineReason = 'Offline Mode is enabled.';
+      if (force) {
+        remoteAppsError = 'Offline Mode is enabled.';
+        remoteOfflineBannerDismissed = false;
+        isLoading = false;
+        notifyListeners();
+      }
+      return;
+    }
+    if (!force && isOffline) {
+      return;
+    }
     if (force) setLoading(true);
     bool appCountChanged = false;
     await _flathubService.fetchAndSaveRemoteAppsInBackground(
@@ -957,11 +1108,13 @@ class HomeState extends ChangeNotifier {
           // The background worker finished. Reload from the newly saved disk cache.
           remoteAppsError = null;
           remoteOfflineBannerDismissed = false;
+          markOnline();
           remoteApps = [];
           fetchRemoteApps(force: false, forceSizes: force || appCountChanged);
         } else if (msg.startsWith('Error:')) {
           remoteAppsError = 'Unable to refresh the Flathub catalog. You may be offline.';
           remoteOfflineBannerDismissed = false;
+          markOffline(remoteAppsError!);
           if (isLoading) setLoading(false);
           notifyListeners();
         } else if (msg == 'DONE') {
@@ -1022,6 +1175,10 @@ class HomeState extends ChangeNotifier {
     }
 
     if (!force && !isStale && remoteApps.any((app) => app.size != null)) return;
+    if (isEffectivelyOffline) {
+      log('Skipping remote app sizes fetch while offline.');
+      return;
+    }
 
     log('Fetching remote app sizes...');
     try {
@@ -1290,7 +1447,7 @@ class HomeState extends ChangeNotifier {
     log('Fetching Flathub details for $appId...');
 
     try {
-      final details = await _flathubService.getAppDetails(appId);
+      final details = await _flathubService.getAppDetails(appId, allowNetwork: !isEffectivelyOffline);
       if (details != null) {
         _flathubDetailsCache[appId] = details;
         if (selectedAppId == appId) {
@@ -1303,7 +1460,7 @@ class HomeState extends ChangeNotifier {
   }
 
   Future<Map<String, dynamic>?> fetchRawAppDetails(String appId) {
-    return _flathubService.getAppDetails(appId);
+    return _flathubService.getAppDetails(appId, allowNetwork: !isEffectivelyOffline);
   }
 
   Map<String, dynamic>? getRemoteAppCache(String appId) {
@@ -1554,5 +1711,110 @@ class HomeState extends ChangeNotifier {
     final releases = details['releases'] as List;
     if (releases.isEmpty) return null;
     return releases.first as Map<String, dynamic>;
+  }
+
+  // --- Remote Repository Management ---
+
+  Future<List<FlatpakRemoteInfo>> listRemotes() => _flatpakService.listRemotes();
+
+  Future<String?> addRemote({
+    required String name,
+    required String url,
+    required bool isSystem,
+  }) async {
+    final error = await _flatpakService.addRemote(name: name, url: url, isSystem: isSystem);
+    if (error == null) {
+      log('Added Flatpak remote "$name" (${isSystem ? 'system' : 'user'}).');
+      await checkFlathubRemotes();
+    }
+    return error;
+  }
+
+  Future<String?> setRemoteEnabled({
+    required String name,
+    required bool isSystem,
+    required bool enabled,
+  }) async {
+    final error = await _flatpakService.setRemoteEnabled(name: name, isSystem: isSystem, enabled: enabled);
+    if (error == null) {
+      log('${enabled ? 'Enabled' : 'Disabled'} Flatpak remote "$name" (${isSystem ? 'system' : 'user'}).');
+      await checkFlathubRemotes();
+    }
+    return error;
+  }
+
+  Future<String?> removeRemote({
+    required String name,
+    required bool isSystem,
+  }) async {
+    final error = await _flatpakService.removeRemote(name: name, isSystem: isSystem);
+    if (error == null) {
+      log('Removed Flatpak remote "$name" (${isSystem ? 'system' : 'user'}).');
+      await checkFlathubRemotes();
+    }
+    return error;
+  }
+
+  // --- Backup & Restore Installed App List ---
+
+  /// Builds a portable JSON backup map of installed Flatpak applications.
+  Map<String, dynamic> exportInstalledAppsBackup() {
+    final sorted = List<FlatpakApp>.from(flatpakInstalledApps)
+      ..sort((a, b) => a.application.toLowerCase().compareTo(b.application.toLowerCase()));
+    return {
+      'version': 1,
+      'exportedAt': DateTime.now().toUtc().toIso8601String(),
+      'apps': sorted
+          .map(
+            (app) => {
+              'id': app.application,
+              'name': app.name,
+              'installation': app.installation.toLowerCase().startsWith('system') ? 'system' : 'user',
+            },
+          )
+          .toList(),
+    };
+  }
+
+  /// Queues installations for apps listed in a backup JSON payload that are not yet installed.
+  /// Returns counts of queued, already-installed, and invalid entries.
+  ({int queued, int skipped, int invalid}) restoreInstalledAppsFromBackup(Map<String, dynamic> data) {
+    final rawApps = data['apps'];
+    if (rawApps is! List) {
+      throw const FormatException('Backup JSON must contain an "apps" array.');
+    }
+    final installedIds = flatpakInstalledApps.map((a) => a.application.trim().toLowerCase()).toSet();
+    final seenInPayload = <String>{};
+    int queued = 0;
+    int skipped = 0;
+    int invalid = 0;
+
+    for (final entry in rawApps) {
+      if (entry is! Map) {
+        invalid++;
+        continue;
+      }
+      final appId = (entry['id'] ?? entry['application'])?.toString().trim() ?? '';
+      if (appId.isEmpty) {
+        invalid++;
+        continue;
+      }
+      final key = appId.toLowerCase();
+      if (installedIds.contains(key) || !seenInPayload.add(key)) {
+        skipped++;
+        continue;
+      }
+      final rawName = entry['name']?.toString().trim();
+      final name = (rawName != null && rawName.isNotEmpty) ? rawName : appId;
+      final scopeRaw = entry['installation']?.toString().trim().toLowerCase() ?? '';
+      final isSystem = scopeRaw == 'system'
+          ? true
+          : (scopeRaw == 'user' ? false : settings.defaultInstallScope == 'system');
+      installApp(name, appId, isSystem);
+      queued++;
+    }
+
+    log('Restore backup: queued $queued, skipped $skipped already installed, $invalid invalid.');
+    return (queued: queued, skipped: skipped, invalid: invalid);
   }
 }

@@ -73,7 +73,7 @@ class _MyHomePageState extends State<MyHomePage> with WindowListener {
     }).catchError((_) {});
     _state.fetchFlatpakList();
     _state.initSettings().then((_) {
-      if (_state.settings.autoCheckUpdates) {
+      if (_state.settings.autoCheckUpdates && !_state.settings.offlineMode) {
         _state.runBackgroundUpdate();
       }
     });
@@ -107,6 +107,47 @@ class _MyHomePageState extends State<MyHomePage> with WindowListener {
     if (mounted) {
       controller.close();
     }
+  }
+
+  void _refreshCurrentView() {
+    switch (_state.currentView) {
+      case AppView.installedApps:
+        _state.fetchFlatpakList();
+        break;
+      case AppView.remoteApps:
+        _state.runBackgroundUpdate(force: true);
+        break;
+      case AppView.updates:
+        _state.fetchUpdates();
+        break;
+      case AppView.messages:
+      case AppView.settings:
+      case AppView.processes:
+        break;
+    }
+  }
+
+  KeyEventResult _handleNavigationKey(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+      return KeyEventResult.ignored;
+    }
+    final isEditingText = FocusManager.instance.primaryFocus?.context?.widget is EditableText;
+    if (isEditingText) return KeyEventResult.ignored;
+    if (_state.currentView != AppView.installedApps &&
+        _state.currentView != AppView.remoteApps &&
+        _state.currentView != AppView.updates) {
+      return KeyEventResult.ignored;
+    }
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.arrowDown || key == LogicalKeyboardKey.arrowRight) {
+      _state.moveSelectionBy(1);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowUp || key == LogicalKeyboardKey.arrowLeft) {
+      _state.moveSelectionBy(-1);
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
   }
 
   @override
@@ -236,9 +277,52 @@ class _MyHomePageState extends State<MyHomePage> with WindowListener {
                 ),
                 showShadow: false,
                 showGloss: false,
-                child: Text(
-                  _getStatusBarText(),
-                  style: TextStyle(fontSize: 11, color: statusBarColors.text),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        _getStatusBarText(),
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 11, color: statusBarColors.text),
+                      ),
+                    ),
+                    if (_state.isEffectivelyOffline) ...[
+                      const SizedBox(width: 8),
+                      Tooltip(
+                        message: _state.settings.offlineMode
+                            ? 'Offline Mode is enabled. Click to go online and retry.'
+                            : (_state.offlineReason ?? 'Offline. Click to retry connection.'),
+                        child: InkWell(
+                          key: const Key('status_bar_offline_badge'),
+                          borderRadius: BorderRadius.circular(10),
+                          onTap: () => _state.retryConnection(),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+                            decoration: BoxDecoration(
+                              color: Colors.orange.withValues(alpha: 0.2),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: Colors.orange.withValues(alpha: 0.6), width: 0.8),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(Icons.cloud_off, size: 11, color: Colors.orange.shade800),
+                                const SizedBox(width: 4),
+                                Text(
+                                  _state.settings.offlineMode ? 'Offline Mode' : 'Offline — Retry',
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: statusBarColors.text,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
               ),
               ],
@@ -326,7 +410,26 @@ class _MyHomePageState extends State<MyHomePage> with WindowListener {
               await windowManager.close();
             },
           ),
-          body: mainBody,
+          body: CallbackShortcuts(
+            bindings: {
+              const SingleActivator(LogicalKeyboardKey.keyF, control: true): _state.focusSearch,
+              const SingleActivator(LogicalKeyboardKey.f5): _refreshCurrentView,
+              const SingleActivator(LogicalKeyboardKey.keyR, control: true): _refreshCurrentView,
+              const SingleActivator(LogicalKeyboardKey.escape): () {
+                if (_state.searchQuery.isNotEmpty) {
+                  _state.clearSearch();
+                  _state.searchFocusNode.unfocus();
+                } else if (_state.searchFocusNode.hasFocus) {
+                  _state.searchFocusNode.unfocus();
+                }
+              },
+            },
+            child: Focus(
+              autofocus: true,
+              onKeyEvent: _handleNavigationKey,
+              child: mainBody,
+            ),
+          ),
         );
 
         return LayoutBuilder(
@@ -549,6 +652,25 @@ class _MyHomePageState extends State<MyHomePage> with WindowListener {
   }
 
   Future<void> _installApp(FlatpakRemoteApp app, {bool requireConfirmation = false}) async {
+    if (_state.isEffectivelyOffline) {
+      final proceed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          key: const Key('offline_install_warning_dialog'),
+          title: const Text('You Appear to Be Offline'),
+          content: Text(
+            'Installing "${app.name}" requires downloading from a Flatpak remote. '
+            'Proceed anyway?',
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+            ElevatedButton(onPressed: () => Navigator.pop(context, true), child: const Text('Install Anyway')),
+          ],
+        ),
+      );
+      if (proceed != true || !mounted) return;
+    }
+
     bool? isSystem;
 
     if (_state.settings.defaultInstallScope == 'system') {

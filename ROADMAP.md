@@ -65,9 +65,9 @@ This document outlines the planned features and architectural improvements for F
 
 ## Repository & Data Management
 
-- [ ] **Remote Management:** Add a UI to view, add, and remove Flatpak remotes (e.g., adding `flathub-beta` or enterprise-specific repositories).
-- [ ] **Backup & Restore:** Introduce a tool to export a list of currently installed applications (and optionally their local `~/.var/app/` user data) to easily migrate setups between different Linux machines.
-- [ ] **Offline Mode:** Implement robust fallback mechanisms so the application can gracefully degrade and still manage installed apps when no internet connection is available or Flathub is unreachable.
+- [x] **Remote Management:** Add a UI to view, add, enable/disable, and remove Flatpak remotes (e.g., adding `flathub-beta` or enterprise-specific repositories).
+- [x] **Backup & Restore:** Introduce a tool to export a list of currently installed applications as JSON and restore missing apps via the install queue *(optional `~/.var/app/` user data backup not yet included)*.
+- [x] **Offline Mode:** Implement robust fallback mechanisms (manual Offline Mode setting, passive auto-offline detection, cache-only short-circuiting, clickable status bar Offline pill, and offline warnings before install/update actions) so the application gracefully degrades and manages installed apps when offline or when Flathub is unreachable.
 
 ## System Integration
 

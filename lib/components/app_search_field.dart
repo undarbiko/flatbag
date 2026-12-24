@@ -242,6 +242,7 @@ class AppLabeledFieldFrame extends StatelessWidget {
 /// so its height, border, bevel, label placement, and size factor match toolbar dropdowns exactly.
 class AppSearchField extends StatefulWidget {
   final TextEditingController controller;
+  final FocusNode? focusNode;
   final String labelText;
   final String hintText;
   final ValueChanged<String> onChanged;
@@ -251,6 +252,7 @@ class AppSearchField extends StatefulWidget {
   const AppSearchField({
     super.key,
     required this.controller,
+    this.focusNode,
     required this.labelText,
     required this.hintText,
     required this.onChanged,
@@ -263,7 +265,8 @@ class AppSearchField extends StatefulWidget {
 }
 
 class _AppSearchFieldState extends State<AppSearchField> {
-  final FocusNode _focusNode = FocusNode(debugLabel: 'AppSearchField');
+  FocusNode? _ownedFocusNode;
+  FocusNode get _focusNode => widget.focusNode ?? (_ownedFocusNode ??= FocusNode(debugLabel: 'AppSearchField'));
   bool _isHovered = false;
   bool _isFocused = false;
 
@@ -271,12 +274,28 @@ class _AppSearchFieldState extends State<AppSearchField> {
   void initState() {
     super.initState();
     _focusNode.addListener(_handleFocusChange);
+    _isFocused = _focusNode.hasFocus;
+  }
+
+  @override
+  void didUpdateWidget(covariant AppSearchField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.focusNode != widget.focusNode) {
+      final oldNode = oldWidget.focusNode ?? _ownedFocusNode;
+      oldNode?.removeListener(_handleFocusChange);
+      if (widget.focusNode != null) {
+        _ownedFocusNode?.dispose();
+        _ownedFocusNode = null;
+      }
+      _focusNode.addListener(_handleFocusChange);
+      _isFocused = _focusNode.hasFocus;
+    }
   }
 
   @override
   void dispose() {
     _focusNode.removeListener(_handleFocusChange);
-    _focusNode.dispose();
+    _ownedFocusNode?.dispose();
     super.dispose();
   }
 

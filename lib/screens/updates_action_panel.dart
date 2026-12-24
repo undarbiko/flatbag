@@ -86,15 +86,20 @@ class UpdatesActionPanel extends StatelessWidget {
             label: 'Process Selected',
             color: semanticColors?.infoButton ?? const Color(0xFF86B0FF),
             onPressed: hasSelection
-                ? () {
-                    if (selectedUpdate!.eolMessage != null) {
-                      if (selectedUpdate.eolRebaseId != null) {
-                        state.migrateApp(selectedUpdate);
-                      } else {
-                        state.uninstallApp(selectedUpdate.name, selectedUpdate.application, selectedUpdate.installation);
-                      }
+                ? () async {
+                    final target = selectedUpdate!;
+                    if (target.eolMessage != null && target.eolRebaseId == null) {
+                      state.uninstallApp(target.name, target.application, target.installation);
+                      return;
+                    }
+                    if (state.isEffectivelyOffline) {
+                      final proceed = await _confirmProceedOffline(context, 'update "${target.name}"');
+                      if (!proceed) return;
+                    }
+                    if (target.eolMessage != null && target.eolRebaseId != null) {
+                      state.migrateApp(target);
                     } else {
-                      state.updateApp(selectedUpdate);
+                      state.updateApp(target);
                     }
                   }
                 : null,
@@ -104,10 +109,34 @@ class UpdatesActionPanel extends StatelessWidget {
             icon: Icons.system_update_alt,
             label: 'Process All Shown',
             color: semanticColors?.successButton ?? const Color(0xFF7AE190),
-            onPressed: hasUpdates ? () => state.updateAllApps() : null,
+            onPressed: hasUpdates
+                ? () async {
+                    if (state.isEffectivelyOffline) {
+                      final proceed = await _confirmProceedOffline(context, 'process all updates');
+                      if (!proceed) return;
+                    }
+                    state.updateAllApps();
+                  }
+                : null,
           ),
         ],
       ),
     );
+  }
+
+  Future<bool> _confirmProceedOffline(BuildContext context, String actionLabel) async {
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        key: const Key('offline_update_warning_dialog'),
+        title: const Text('You Appear to Be Offline'),
+        content: Text('Attempting to $actionLabel while offline may fail. Proceed anyway?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          ElevatedButton(onPressed: () => Navigator.pop(context, true), child: const Text('Proceed Anyway')),
+        ],
+      ),
+    );
+    return result == true;
   }
 }

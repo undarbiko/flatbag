@@ -17,7 +17,7 @@ class _OfflineFlathubService extends FlathubService {
   _OfflineFlathubService({this.cachedApps = const []});
 
   @override
-  Future<List<FlatpakRemoteApp>> getRemoteApps({bool forceRefresh = false}) async {
+  Future<List<FlatpakRemoteApp>> getRemoteApps({bool forceRefresh = false, bool allowNetwork = true}) async {
     lastRemoteError = 'SocketException: Failed host lookup';
     return cachedApps;
   }

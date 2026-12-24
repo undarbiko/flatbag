@@ -49,9 +49,9 @@ class RemoteAppsView extends StatelessWidget {
                 ),
                 const SizedBox(height: 16),
                 ElevatedButton.icon(
-                  onPressed: () => state.runBackgroundUpdate(force: true),
+                  onPressed: () => state.retryConnection(),
                   icon: const Icon(Icons.refresh, size: 18),
-                  label: const Text('Retry'),
+                  label: Text(state.settings.offlineMode ? 'Go Online' : 'Retry'),
                 ),
               ],
             ),
@@ -99,7 +99,8 @@ class RemoteAppsView extends StatelessWidget {
         children: [
           _RemoteOfflineBanner(
             message: state.remoteAppsError!,
-            onRetry: () => state.runBackgroundUpdate(force: true),
+            retryLabel: state.settings.offlineMode ? 'Go Online' : 'Retry',
+            onRetry: () => state.retryConnection(),
             onDismiss: state.dismissRemoteOfflineBanner,
           ),
           Expanded(child: contentView),
@@ -114,11 +115,13 @@ class RemoteAppsView extends StatelessWidget {
 /// Slim dismissible banner displayed above cached Flathub results when a refresh fails offline.
 class _RemoteOfflineBanner extends StatelessWidget {
   final String message;
+  final String retryLabel;
   final VoidCallback onRetry;
   final VoidCallback onDismiss;
 
   const _RemoteOfflineBanner({
     required this.message,
+    this.retryLabel = 'Retry',
     required this.onRetry,
     required this.onDismiss,
   });
@@ -155,7 +158,7 @@ class _RemoteOfflineBanner extends StatelessWidget {
               minimumSize: const Size(0, 26),
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
-            child: const Text('Retry', style: TextStyle(fontSize: 12)),
+            child: Text(retryLabel, style: const TextStyle(fontSize: 12)),
           ),
           IconButton(
             key: const Key('remote_offline_banner_dismiss'),
