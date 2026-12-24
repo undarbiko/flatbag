@@ -48,18 +48,21 @@ class InstalledAppDetailsDialog extends StatefulWidget {
   State<InstalledAppDetailsDialog> createState() => _InstalledAppDetailsDialogState();
 }
 
-class _InstalledAppDetailsDialogState extends State<InstalledAppDetailsDialog> {
+class _InstalledAppDetailsDialogState extends State<InstalledAppDetailsDialog> with SingleTickerProviderStateMixin {
   final ScrollController _detailsController = ScrollController();
+  late final TabController _tabController;
   late List<String> _permissionsSummary;
 
   @override
   void initState() {
     super.initState();
+    _tabController = TabController(length: 3, vsync: this, animationDuration: Duration.zero);
     _permissionsSummary = List<String>.from(widget.app.permissions);
   }
 
   @override
   void dispose() {
+    _tabController.dispose();
     _detailsController.dispose();
     super.dispose();
   }
@@ -77,9 +80,7 @@ class _InstalledAppDetailsDialogState extends State<InstalledAppDetailsDialog> {
       title: l10nOf(context).dialogInstalledAppDetailsTitle,
       width: size.width * 0.8,
       height: size.height * 0.8,
-      child: DefaultTabController(
-        length: 3,
-        child: Column(
+      child: Column(
           children: [
             // --- App Info Header ---
             Padding(
@@ -109,6 +110,7 @@ class _InstalledAppDetailsDialogState extends State<InstalledAppDetailsDialog> {
               ),
               // --- Tab Navigation ---
               StyledPopupTabBar(
+                controller: _tabController,
                 tabs: [
                   Tab(text: l10nOf(context).tabDetails),
                   Tab(text: l10nOf(context).tabPermissions),
@@ -118,6 +120,8 @@ class _InstalledAppDetailsDialogState extends State<InstalledAppDetailsDialog> {
               // --- Tab Views ---
               Expanded(
                 child: TabBarView(
+                  controller: _tabController,
+                  physics: const NeverScrollableScrollPhysics(),
                   children: [
                     _buildDetailsTab(app: app, dateStr: dateStr, permissionsStr: permissionsStr),
                     PermissionsEditorTab(
@@ -187,7 +191,6 @@ class _InstalledAppDetailsDialogState extends State<InstalledAppDetailsDialog> {
               ),
           ],
         ),
-      ),
     );
   }
 

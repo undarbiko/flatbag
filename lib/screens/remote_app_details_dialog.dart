@@ -40,13 +40,21 @@ class RemoteAppDetailsDialog extends StatefulWidget {
   State<RemoteAppDetailsDialog> createState() => _RemoteAppDetailsDialogState();
 }
 
-class _RemoteAppDetailsDialogState extends State<RemoteAppDetailsDialog> {
+class _RemoteAppDetailsDialogState extends State<RemoteAppDetailsDialog> with SingleTickerProviderStateMixin {
   final ScrollController _detailsController = ScrollController();
   final ScrollController _screenshotsController = ScrollController();
   final ScrollController _onlineDataController = ScrollController();
+  late final TabController _tabController;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabController = TabController(length: 4, vsync: this, animationDuration: Duration.zero);
+  }
 
   @override
   void dispose() {
+    _tabController.dispose();
     _detailsController.dispose();
     _screenshotsController.dispose();
     _onlineDataController.dispose();
@@ -60,9 +68,7 @@ class _RemoteAppDetailsDialogState extends State<RemoteAppDetailsDialog> {
       title: l10nOf(context).dialogAppDetailsTitle,
       width: size.width * 0.8,
       height: size.height * 0.8,
-      child: DefaultTabController(
-        length: 4,
-        child: Column(
+      child: Column(
           children: [
             // --- App Info Header ---
             Padding(
@@ -119,6 +125,7 @@ class _RemoteAppDetailsDialogState extends State<RemoteAppDetailsDialog> {
               ),
               // --- Tab Navigation ---
               StyledPopupTabBar(
+                controller: _tabController,
                 tabs: [
                   Tab(text: l10nOf(context).tabDetails),
                   Tab(text: l10nOf(context).tabScreenshots),
@@ -129,6 +136,8 @@ class _RemoteAppDetailsDialogState extends State<RemoteAppDetailsDialog> {
               // --- Tab Views ---
               Expanded(
                 child: TabBarView(
+                  controller: _tabController,
+                  physics: const NeverScrollableScrollPhysics(),
                   children: [
                     _buildRemoteDetailsTab(context),
                     _buildRemoteScreenshotsTab(context),
@@ -180,7 +189,6 @@ class _RemoteAppDetailsDialogState extends State<RemoteAppDetailsDialog> {
               ),
           ],
         ),
-      ),
     );
   }
 
