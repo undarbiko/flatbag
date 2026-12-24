@@ -72,7 +72,7 @@ class FlathubService {
   /// 3. Fallback to network request for base appstream data.
   /// 4. Lazily fetch summary data (permissions/license) if missing.
   /// Returns null if the app is not found or on error.
-  Future<Map<String, dynamic>?> getAppDetails(String appId) async {
+  Future<Map<String, dynamic>?> getAppDetails(String appId, {bool allowNetwork = true}) async {
     Map<String, dynamic>? appData;
 
     if (appId.endsWith('.desktop')) {
@@ -96,9 +96,13 @@ class FlathubService {
         try {
           final content = await cacheFile.readAsString();
           _inMemoryCache = json.decode(content);
-          return await getAppDetails(appId); // Retry with populated cache
+          return await getAppDetails(appId, allowNetwork: allowNetwork); // Retry with populated cache
         } catch (_) {}
       }
+    }
+
+    if (!allowNetwork) {
+      return appData;
     }
 
     // Network fallback for base appstream data
@@ -219,7 +223,7 @@ class FlathubService {
   /// 1. Check for an existing valid cache file.
   /// 2. Validate cache freshness (trigger background refresh if stale).
   /// 3. Handle cache misses by fetching a fallback ID list and starting a background sync.
-  Future<List<FlatpakRemoteApp>> getRemoteApps({bool forceRefresh = false}) async {
+  Future<List<FlatpakRemoteApp>> getRemoteApps({bool forceRefresh = false, bool allowNetwork = true}) async {
     lastRemoteError = null;
     final String cachePath = _getCacheFilePath();
     final File cacheFile = File(cachePath);
@@ -235,34 +239,36 @@ class FlathubService {
       return null;
     }
 
-    if (!forceRefresh && await cacheFile.exists()) {
+    if ((!forceRefresh || !allowNetwork) && await cacheFile.exists()) {
       try {
         AppLogger().addMessage('Loading remote apps from cache: $cachePath');
         final cachedApps = await readRichCache();
 
         // Ensure cache is the rich data, not the old simple list of strings
         if (cachedApps != null) {
-          // Check for arch mismatch or staleness AFTER loading, so UI is not blocked
-          bool archMismatch = false;
-          final metaFile = File('$cachePath.meta');
-          if (await metaFile.exists()) {
-            try {
-              final metaDecoded = json.decode(await metaFile.readAsString());
-              if (metaDecoded is Map<String, dynamic>) {
-                final cachedArch = metaDecoded['arch'];
-                final currentArch = detectFlatpakArch();
-                archMismatch = cachedArch == null ? currentArch != 'x86_64' : cachedArch != currentArch;
-              }
-            } catch (_) {}
-          }
+          if (allowNetwork) {
+            // Check for arch mismatch or staleness AFTER loading, so UI is not blocked
+            bool archMismatch = false;
+            final metaFile = File('$cachePath.meta');
+            if (await metaFile.exists()) {
+              try {
+                final metaDecoded = json.decode(await metaFile.readAsString());
+                if (metaDecoded is Map<String, dynamic>) {
+                  final cachedArch = metaDecoded['arch'];
+                  final currentArch = detectFlatpakArch();
+                  archMismatch = cachedArch == null ? currentArch != 'x86_64' : cachedArch != currentArch;
+                }
+              } catch (_) {}
+            }
 
-          final lastModified = await cacheFile.lastModified();
-          if (archMismatch) {
-            AppLogger().addMessage('Cache architecture mismatch detected. Triggering background refresh.');
-            fetchAndSaveRemoteAppsInBackground(forceRefresh: true); // No await, run silently
-          } else if (DateTime.now().difference(lastModified).inHours >= 24) {
-            AppLogger().addMessage('Cache is stale. Triggering background refresh.');
-            fetchAndSaveRemoteAppsInBackground(); // No await, run silently
+            final lastModified = await cacheFile.lastModified();
+            if (archMismatch) {
+              AppLogger().addMessage('Cache architecture mismatch detected. Triggering background refresh.');
+              fetchAndSaveRemoteAppsInBackground(forceRefresh: true); // No await, run silently
+            } else if (DateTime.now().difference(lastModified).inHours >= 24) {
+              AppLogger().addMessage('Cache is stale. Triggering background refresh.');
+              fetchAndSaveRemoteAppsInBackground(); // No await, run silently
+            }
           }
 
           return cachedApps;
@@ -278,6 +284,11 @@ class FlathubService {
           await cacheFile.delete();
         } catch (_) {}
       }
+    }
+
+    if (!allowNetwork) {
+      lastRemoteError = 'Offline Mode is enabled. Showing cached data when available.';
+      return [];
     }
 
     if (forceRefresh) {

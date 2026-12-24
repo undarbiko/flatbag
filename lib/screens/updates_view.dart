@@ -37,9 +37,9 @@ class UpdatesView extends StatelessWidget {
               Text(state.updatesError!, textAlign: TextAlign.center),
               const SizedBox(height: 16),
               ElevatedButton.icon(
-                onPressed: state.fetchUpdates,
+                onPressed: state.retryConnection,
                 icon: const Icon(Icons.refresh, size: 18),
-                label: const Text('Try Again'),
+                label: Text(state.settings.offlineMode ? 'Go Online' : 'Try Again'),
               ),
             ],
           ),

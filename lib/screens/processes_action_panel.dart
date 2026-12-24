@@ -29,6 +29,7 @@ class ProcessesActionPanel extends StatelessWidget {
 
     final bool hasSelection = selectedTask != null;
     final bool isRunning = hasSelection && selectedTask.status == TaskStatus.running;
+    final bool isQueued = hasSelection && selectedTask.status == TaskStatus.queued;
     final theme = Theme.of(context);
     final semanticColors = theme.extension<SemanticColors>()!;
     final customColors = theme.extension<AppCustomThemeColors>();
@@ -78,6 +79,14 @@ class ProcessesActionPanel extends StatelessWidget {
             label: 'Show Log',
             color: semanticColors.infoButton,
             onPressed: hasSelection ? () => _showLogDialog(context, selectedTask!) : null,
+          ),
+          SizedBox(width: gap),
+          CustomActionButton(
+            key: const Key('processes_cancel_queued_button'),
+            icon: Icons.cancel_outlined,
+            label: 'Cancel',
+            color: semanticColors.warningButton,
+            onPressed: isQueued ? () => state.cancelQueuedTask(selectedTask!.id) : null,
           ),
           SizedBox(width: gap),
           CustomActionButton(

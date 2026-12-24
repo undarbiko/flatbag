@@ -27,6 +27,7 @@ class UpdatesToolbar extends StatelessWidget {
             child: AppSearchField(
               key: const Key('updates_toolbar_search_field'),
               controller: state.searchController,
+              focusNode: state.searchFocusNode,
               labelText: 'Search',
               hintText: 'Find an update...',
               onChanged: state.updateSearch,

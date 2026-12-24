@@ -17,6 +17,25 @@ class FlathubRemoteAvailability {
   bool hasScope({required bool isSystem}) => isSystem ? system : user;
 }
 
+/// Describes a configured Flatpak remote repository.
+class FlatpakRemoteInfo {
+  final String name;
+  final String title;
+  final String url;
+  final bool isSystem;
+  final bool enabled;
+
+  const FlatpakRemoteInfo({
+    required this.name,
+    this.title = '',
+    this.url = '',
+    required this.isSystem,
+    this.enabled = true,
+  });
+
+  String get scopeLabel => isSystem ? 'System' : 'User';
+}
+
 class FlatpakService {
   static const String defaultSystemFlatpakDir = '/var/lib/flatpak';
   static const String flathubRepoUrl = 'https://dl.flathub.org/repo/flathub.flatpakrepo';
@@ -384,6 +403,154 @@ class FlatpakService {
       if (onStdErr != null) onStdErr(msg);
     }
     return exitCode;
+  }
+
+  /// Parses tab-separated output of `flatpak remotes --show-disabled <scope> --columns=name,title,url,options`.
+  static List<FlatpakRemoteInfo> parseRemotesOutput(String stdout, {required bool isSystem}) {
+    final results = <FlatpakRemoteInfo>[];
+    for (final rawLine in const LineSplitter().convert(stdout)) {
+      final line = rawLine.trim();
+      if (line.isEmpty) continue;
+      final parts = rawLine.split('\t');
+      final name = parts.isNotEmpty ? parts[0].trim() : '';
+      if (name.isEmpty) continue;
+      final title = parts.length > 1 ? parts[1].trim() : '';
+      final url = parts.length > 2 ? parts[2].trim() : '';
+      final options = parts.length > 3 ? parts[3].trim().toLowerCase() : '';
+      final optionTokens = options
+          .split(RegExp(r'[,\s]+'))
+          .where((t) => t.isNotEmpty)
+          .toSet();
+      final enabled = !optionTokens.contains('disabled');
+      results.add(
+        FlatpakRemoteInfo(
+          name: name,
+          title: title,
+          url: url,
+          isSystem: isSystem,
+          enabled: enabled,
+        ),
+      );
+    }
+    return results;
+  }
+
+  /// Lists all configured Flatpak remotes (including disabled ones) across user and system scopes.
+  Future<List<FlatpakRemoteInfo>> listRemotes() async {
+    Future<List<FlatpakRemoteInfo>> listScope({required bool isSystem}) async {
+      final scopeFlag = isSystem ? '--system' : '--user';
+      try {
+        final result = await _commandRunner.run('flatpak', [
+          'remotes',
+          '--show-disabled',
+          scopeFlag,
+          '--columns=name,title,url,options',
+        ]);
+        if (result.exitCode != 0) return const [];
+        return parseRemotesOutput(result.stdout as String, isSystem: isSystem);
+      } catch (e) {
+        AppLogger().addMessage('Failed to list $scopeFlag remotes: $e');
+        return const [];
+      }
+    }
+
+    final results = await Future.wait([
+      listScope(isSystem: false),
+      listScope(isSystem: true),
+    ]);
+    final combined = [...results[0], ...results[1]];
+    combined.sort((a, b) {
+      final nameCmp = a.name.toLowerCase().compareTo(b.name.toLowerCase());
+      if (nameCmp != 0) return nameCmp;
+      return a.isSystem == b.isSystem ? 0 : (a.isSystem ? 1 : -1);
+    });
+    return combined;
+  }
+
+  /// Adds a Flatpak remote repository to `--system` or `--user` scope.
+  /// Returns `null` on success or a human-readable error message on failure.
+  Future<String?> addRemote({
+    required String name,
+    required String url,
+    required bool isSystem,
+  }) async {
+    try {
+      final result = await _commandRunner.run('flatpak', [
+        'remote-add',
+        '--if-not-exists',
+        isSystem ? '--system' : '--user',
+        name,
+        url,
+      ]);
+      if (result.exitCode != 0) {
+        final err = (result.stderr as String).trim();
+        final msg = err.isNotEmpty ? err : 'Failed to add remote "$name" (exit ${result.exitCode}).';
+        AppLogger().addMessage(msg);
+        return msg;
+      }
+      return null;
+    } catch (e) {
+      final msg = 'Failed to add remote "$name": $e';
+      AppLogger().addMessage(msg);
+      return msg;
+    }
+  }
+
+  /// Enables or disables an existing Flatpak remote repository.
+  /// Returns `null` on success or a human-readable error message on failure.
+  Future<String?> setRemoteEnabled({
+    required String name,
+    required bool isSystem,
+    required bool enabled,
+  }) async {
+    try {
+      final result = await _commandRunner.run('flatpak', [
+        'remote-modify',
+        isSystem ? '--system' : '--user',
+        enabled ? '--enable' : '--disable',
+        name,
+      ]);
+      if (result.exitCode != 0) {
+        final err = (result.stderr as String).trim();
+        final msg = err.isNotEmpty
+            ? err
+            : 'Failed to ${enabled ? 'enable' : 'disable'} remote "$name" (exit ${result.exitCode}).';
+        AppLogger().addMessage(msg);
+        return msg;
+      }
+      return null;
+    } catch (e) {
+      final msg = 'Failed to ${enabled ? 'enable' : 'disable'} remote "$name": $e';
+      AppLogger().addMessage(msg);
+      return msg;
+    }
+  }
+
+  /// Deletes a configured Flatpak remote repository.
+  /// Returns `null` on success or a human-readable error message on failure.
+  Future<String?> removeRemote({
+    required String name,
+    required bool isSystem,
+  }) async {
+    try {
+      final result = await _commandRunner.run('flatpak', [
+        'remote-delete',
+        '--force',
+        isSystem ? '--system' : '--user',
+        name,
+      ]);
+      if (result.exitCode != 0) {
+        final err = (result.stderr as String).trim();
+        final msg = err.isNotEmpty ? err : 'Failed to remove remote "$name" (exit ${result.exitCode}).';
+        AppLogger().addMessage(msg);
+        return msg;
+      }
+      return null;
+    } catch (e) {
+      final msg = 'Failed to remove remote "$name": $e';
+      AppLogger().addMessage(msg);
+      return msg;
+    }
   }
 
   /// Checks whether [remote] (default `flathub`) is configured in user and/or system scopes.

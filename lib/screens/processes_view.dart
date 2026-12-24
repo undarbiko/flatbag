@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import '../components/app_scrollbar.dart';
 import '../components/styled_surface.dart';
 import '../models/background_task.dart';
 import '../models/theme_surface_spec.dart';
@@ -9,13 +11,27 @@ class ProcessesView extends StatelessWidget {
   final HomeState state;
   const ProcessesView({super.key, required this.state});
 
+  BackgroundTask? _findSelectedTask() {
+    final id = state.selectedTaskId;
+    if (id == null) return null;
+    if (state.currentTask?.id == id) return state.currentTask;
+    for (final t in state.taskQueue) {
+      if (t.id == id) return t;
+    }
+    for (final t in state.completedTasks) {
+      if (t.id == id) return t;
+    }
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
     final runningTask = state.currentTask;
     final queuedTasks = state.taskQueue;
     final completedTasks = state.completedTasks;
+    final selectedTask = _findSelectedTask();
 
-    return ListView(
+    final listView = ListView(
       controller: state.scrollController,
       padding: const EdgeInsets.all(16),
       children: [
@@ -55,6 +71,133 @@ class ProcessesView extends StatelessWidget {
           ...queuedTasks.map((task) => _TaskCard(task: task, isSelected: state.selectedTaskId == task.id, onTap: () => state.selectTask(task.id))),
         ],
       ],
+    );
+
+    if (selectedTask == null) return listView;
+
+    return Column(
+      children: [
+        Expanded(child: listView),
+        _TaskOutputDrawer(
+          key: const Key('processes_log_drawer'),
+          task: selectedTask,
+          onClose: () => state.selectTask(null),
+          onCancelQueued: selectedTask.status == TaskStatus.queued
+              ? () => state.cancelQueuedTask(selectedTask.id)
+              : null,
+        ),
+      ],
+    );
+  }
+}
+
+/// Inline collapsible output drawer shown below the task list when a task is selected.
+class _TaskOutputDrawer extends StatefulWidget {
+  final BackgroundTask task;
+  final VoidCallback onClose;
+  final VoidCallback? onCancelQueued;
+
+  const _TaskOutputDrawer({
+    super.key,
+    required this.task,
+    required this.onClose,
+    this.onCancelQueued,
+  });
+
+  @override
+  State<_TaskOutputDrawer> createState() => _TaskOutputDrawerState();
+}
+
+class _TaskOutputDrawerState extends State<_TaskOutputDrawer> {
+  final ScrollController _logController = ScrollController();
+
+  @override
+  void dispose() {
+    _logController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final task = widget.task;
+    return Container(
+      height: 190,
+      decoration: BoxDecoration(
+        color: theme.cardColor,
+        border: Border(top: BorderSide(color: theme.dividerColor, width: 1.0)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(
+              border: Border(bottom: BorderSide(color: theme.dividerColor.withValues(alpha: 0.6), width: 1.0)),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.terminal, size: 15),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Output: ${task.name} (${task.status.name})',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                  ),
+                ),
+                if (widget.onCancelQueued != null)
+                  TextButton.icon(
+                    onPressed: widget.onCancelQueued,
+                    icon: const Icon(Icons.cancel_outlined, size: 15),
+                    label: const Text('Cancel Task', style: TextStyle(fontSize: 12)),
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      foregroundColor: theme.colorScheme.error,
+                    ),
+                  ),
+                IconButton(
+                  tooltip: 'Copy output',
+                  icon: const Icon(Icons.copy, size: 15),
+                  visualDensity: VisualDensity.compact,
+                  onPressed: task.log.isNotEmpty
+                      ? () => Clipboard.setData(ClipboardData(text: task.log.join('\n')))
+                      : null,
+                ),
+                IconButton(
+                  tooltip: 'Close output drawer',
+                  icon: const Icon(Icons.close, size: 16),
+                  visualDensity: VisualDensity.compact,
+                  onPressed: widget.onClose,
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: task.log.isNotEmpty
+                ? AppScrollbar(
+                    controller: _logController,
+                    child: SingleChildScrollView(
+                      controller: _logController,
+                      padding: const EdgeInsets.all(10),
+                      child: SelectableText(
+                        task.log.join('\n'),
+                        style: const TextStyle(fontFamily: 'monospace', fontSize: 11.5),
+                      ),
+                    ),
+                  )
+                : Center(
+                    child: Text(
+                      task.status == TaskStatus.queued
+                          ? 'Task is queued and waiting to start.'
+                          : 'No command output captured.',
+                      style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
+                    ),
+                  ),
+          ),
+        ],
+      ),
     );
   }
 }

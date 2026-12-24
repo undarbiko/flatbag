@@ -49,6 +49,7 @@ class RemoteAppsToolbar extends StatelessWidget {
             child: AppSearchField(
               key: const Key('remote_toolbar_search_field'),
               controller: state.searchController,
+              focusNode: state.searchFocusNode,
               labelText: 'Search Flathub',
               hintText: 'Search ${state.remoteApps.length} apps on Flathub...',
               onChanged: state.updateSearch,

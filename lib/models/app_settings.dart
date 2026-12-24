@@ -191,6 +191,7 @@ class AppSettings {
 
   bool persistWindowSize;
   bool autoCheckUpdates;
+  bool offlineMode;
   bool doubleClickMainAction;
   bool animateScrollToSelected;
   String defaultInstallScope;
@@ -247,6 +248,7 @@ class AppSettings {
   AppSettings({
     this.persistWindowSize = true,
     this.autoCheckUpdates = true,
+    this.offlineMode = false,
     this.doubleClickMainAction = true,
     this.animateScrollToSelected = false,
     this.defaultInstallScope = 'ask',
@@ -295,6 +297,7 @@ class AppSettings {
   Map<String, dynamic> toJson() => {
     'persistWindowSize': persistWindowSize,
     'autoCheckUpdates': autoCheckUpdates,
+    'offlineMode': offlineMode,
     'doubleClickMainAction': doubleClickMainAction,
     'animateScrollToSelected': animateScrollToSelected,
     'defaultInstallScope': defaultInstallScope,
@@ -344,6 +347,7 @@ class AppSettings {
     return AppSettings(
       persistWindowSize: json['persistWindowSize'] ?? true,
       autoCheckUpdates: json['autoCheckUpdates'] ?? true,
+      offlineMode: json['offlineMode'] ?? false,
       doubleClickMainAction: json['doubleClickMainAction'] ?? true,
       animateScrollToSelected: json['animateScrollToSelected'] ?? false,
       defaultInstallScope: json['defaultInstallScope'] ?? 'ask',
